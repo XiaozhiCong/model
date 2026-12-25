@@ -3,6 +3,7 @@
 只调用系统 git（不经过 shell），绝不强制推送；遇到冲突即中止并保留本地提交。
 """
 import fnmatch
+import hashlib
 import os
 import re
 import shutil
@@ -34,6 +35,30 @@ _LOCK = threading.Lock()  # 避免多个页面同时操作仓库
 
 def default_path():
     return Path(os.environ.get("ERP_GIT_PATH") or ROOT).expanduser().resolve()
+
+
+def pull_projects():
+    projects = {}
+    default = default_path()
+    for entry in os.environ.get("ERP_GIT_PROJECTS", "").split(os.pathsep):
+        if not entry:
+            continue
+        path = Path(entry).expanduser().resolve()
+        if path == default or (path in default.parents and (path / ".git").exists()
+                               and _out(default, "rev-parse", "--show-toplevel") == str(path)):
+            continue
+        key = hashlib.sha256(os.fsencode(path)).hexdigest()
+        projects[key] = path
+    return projects
+
+
+def pull_project_path(key):
+    path = pull_projects().get(key)
+    if path is None:
+        raise ERPError("项目未配置，请刷新项目列表")
+    if _out(path, "rev-parse", "--show-toplevel") != str(path):
+        raise ERPError("项目目录不存在或不是 Git 工作区根目录")
+    return path
 
 
 def _mask(text):
@@ -150,15 +175,44 @@ def sync(path=None, action="sync", message=None):
     return {"committed": committed, "pulled": pulled, "pushed": pushed}
 
 
+def _preview(path, tip, other, base, count):
+    if not tip or not count:
+        return {"commits": [], "files": []}
+    span = f"{other}..{tip}" if other else tip
+    commits = _run(path, "log", "-10", "--format=%h %s", span).stdout.splitlines()
+    if base:
+        fields = _names(path, "diff", "--name-status", "--no-renames", "-z", base, tip, "--")
+        files = [f"{kind}  {name}" for kind, name in zip(fields[::2], fields[1::2])]
+    else:
+        files = [f"A  {name}" for name in _names(path, "ls-tree", "--full-tree", "-r", "--name-only", "-z", tip)]
+    return {"commits": commits, "files": files}
+
+
 def status(path=None):
     path = Path(path).expanduser().resolve() if path else default_path()
     top = _run(path, "rev-parse", "--show-toplevel").stdout.strip()
     branch = _out(path, "symbolic-ref", "--short", "-q", "HEAD")
     remote, name = _upstream(path, branch)
-    counts = _out(path, "rev-list", "--left-right", "--count", f"refs/remotes/{remote}/{name}...HEAD").split()
-    behind, ahead = map(int, counts) if counts else (None, None)  # 以上次 fetch 为准
     remote_url = _mask(_out(path, "remote", "get-url", remote))
+    local = _out(path, "rev-parse", "--verify", "-q", "HEAD")
+    tracked = _out(path, "rev-parse", "--verify", "-q", f"refs/remotes/{remote}/{name}")
+    ahead = behind = incoming = outgoing = None
+    if branch and remote_url:
+        base = _out(path, "merge-base", local, tracked) if local and tracked else ""
+        if base:
+            counts = _run(path, "rev-list", "--left-right", "--count", f"{tracked}...{local}")
+            behind, ahead = map(int, counts.stdout.split())
+        elif not local or not tracked:
+            if local:
+                ahead = int(_run(path, "rev-list", "--count", local).stdout)
+            if tracked:
+                behind = int(_run(path, "rev-list", "--count", tracked).stdout)
+        if behind is not None:
+            incoming = _preview(path, tracked, local, base, behind)
+        if ahead is not None:
+            outgoing = _preview(path, local, tracked, base, ahead)
     return {"repo": top, "path": str(path), "branch": branch,
+            "incoming": incoming, "outgoing": outgoing, "tracked": bool(tracked), "has_head": bool(local),
             "remote": remote_url,
             "sync_branch": f"{remote}/{name}" if branch and remote_url else None,
             "changes": _out(path, "status", "--porcelain", "--untracked-files=all", "--", ".").splitlines(),

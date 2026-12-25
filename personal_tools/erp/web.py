@@ -354,7 +354,23 @@ def git_sync(conn, m, q, b):
     return gitsync.sync(action=_str(b, "action", "sync"))
 
 
+def git_projects(conn, m, q, b):
+    return [{"id": key, "name": path.name, "path": str(path)}
+            for key, path in gitsync.pull_projects().items()]
+
+
+def git_project_status(conn, m, q, b):
+    return gitsync.status(gitsync.pull_project_path(m.group(1)))
+
+
+def git_project_pull(conn, m, q, b):
+    return gitsync.sync(gitsync.pull_project_path(m.group(1)), action="pull")
+
+
 ROUTES = [(method, re.compile(f"^/api{path}$"), fn) for method, path, fn in [
+    ("GET", "/git/projects", git_projects),
+    ("GET", r"/git/projects/([a-f0-9]{64})", git_project_status),
+    ("POST", r"/git/projects/([a-f0-9]{64})/pull", git_project_pull),
     ("GET", "/git", git_status),
     ("POST", "/git/sync", git_sync),
     ("GET", "/dashboard", dashboard),

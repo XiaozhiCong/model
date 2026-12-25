@@ -195,6 +195,14 @@ details summary { cursor:pointer; }
 .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; margin-right:4px; }
 .legend i.l-todo { background:var(--b-todo); } .legend i.l-doing { background:var(--b-doing); } .legend i.l-done { background:var(--b-done); } .legend i.l-over { background:var(--b-over); }
 pre { white-space:pre-wrap; margin:6px 0 0; font:inherit; color:var(--mut); }
+.git-preview { padding:12px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+.git-preview summary { cursor:pointer; padding:5px 0; }
+.git-preview pre { max-height:240px; overflow:auto; font:13px/1.7 monospace; color:inherit; }
+.git-preview code { padding:2px 6px; background:var(--soft); border-radius:4px; }
+.git-project { border-top:1px solid var(--line); padding:14px 0; overflow-wrap:anywhere; }
+.git-project .row { align-items:center; margin-bottom:5px; }
+.git-project summary { cursor:pointer; padding:5px 0; }
+.git-project pre { white-space:pre-wrap; }
 .sub { font-size:12px; color:var(--mut); }
 .gbar.rollup { background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.14) 0 4px,transparent 4px 8px); cursor:default; }
 .gbar.pick { outline:2px solid var(--pri); outline-offset:1px; }
@@ -467,7 +475,8 @@ const showHelp = () => showModal("键盘快捷键", ...SHORTCUTS.map(([k, t]) =>
 
 // ---------- 导航与跨页面跳转 ----------
 const TABS = [["overview", "概览", () => ic("home")], ["projects", "项目", () => ic("project")], ["tasks", "任务", () => stIcon("todo")],
-  ["notes", "笔记", () => ic("note")], ["contacts", "联系人", () => ic("people")], ["finance", "收支", () => ic("finance")], ["habits", "习惯", () => ic("check")], ["stars", "星标", () => ic("star")]];
+  ["notes", "笔记", () => ic("note")], ["contacts", "联系人", () => ic("people")], ["finance", "收支", () => ic("finance")], ["habits", "习惯", () => ic("check")], ["stars", "星标", () => ic("star")],
+  ["git", "Git 同步", () => ic("sync")]];
 const tabCount = k => D ? { projects: D.counts.projects, tasks: D.counts.open_tasks, notes: D.counts.notes, contacts: D.counts.contacts, habits: D.counts.habits, stars: getStars().length }[k] : undefined;
 const normKey = k => ({ dashboard: "overview", gantt: "tasks" })[k] || k;
 let current = "overview";
@@ -518,31 +527,129 @@ function scheduleGit() {
   clearInterval(gitTimer);
   if (getGitEvery()) gitTimer = setInterval(() => runGit("sync", true), getGitEvery() * 60000);
 }
-function showGit() {
-  const info = h("pre", { id: "gitInfo" }, "读取中…"), result = h("pre", { id: "gitResult" });
-  const load = async () => {
-    try {
-      const s = await api("GET", "/git");
-      info.textContent = [`提交范围：${s.path}`, `本地分支：${s.branch || "分离 HEAD"}`, `远端：${s.remote || "未配置"}`,
-        s.sync_branch ? `拉取：${s.sync_branch} → ${s.branch}\n上传：${s.branch} → ${s.sync_branch}` : "拉取和上传不可用",
-        s.ahead == null ? "" : `领先 ${s.ahead} / 落后 ${s.behind}（以上次拉取为准）`,
-        s.changes.length ? `未提交改动 ${s.changes.length} 项：\n${s.changes.slice(0, 20).join("\n")}` : "没有未提交的改动"].filter(Boolean).join("\n");
-    } catch (e) { info.textContent = e.message; }
+function showGit(root) {
+  const list = (title, lines, open) => h("details", { open }, h("summary", {}, title), h("pre", {}, lines.join("\n")));
+  const direction = (label, from, to, preview, count, snapshot) => {
+    const heading = h("div", { class: "row" }, h("b", {}, label), h("code", {}, from), "→", h("code", {}, to));
+    const section = h("section", { class: "git-preview" }, heading);
+    if (!preview) {
+      section.append(h("div", { class: "sub" }, snapshot || "没有共同祖先，无法比较文件"));
+      return section;
+    }
+    if (!count) {
+      heading.append(h("span", { class: "sub" }, `无待${label}提交`));
+      return section;
+    }
+    if (snapshot) section.append(h("div", { class: "sub" }, snapshot));
+    section.append(list(`${count} 个提交${count > 10 ? "（最近 10 条）" : ""}`, preview.commits, false));
+    if (preview.files.length) {
+      const files = preview.files.map(line => ({ A: "新增", M: "修改", D: "删除", T: "类型变更" }[line[0]] || line[0]) + line.slice(1));
+      section.append(list(`${files.length} 个文件${snapshot ? "（分支快照）" : ""}`, files, true));
+    } else section.append(h("div", { class: "sub" }, "无净文件变化"));
+    return section;
   };
-  const buttons = [["pull", "拉取"], ["push", "上传"], ["sync", "同步（拉取 + 上传）"]].map(([action, text]) => btn(text, async () => {
-    buttons.forEach(b => b.disabled = true);
-    result.textContent = "执行中…";
-    result.textContent = await runGit(action, false);
-    buttons.forEach(b => b.disabled = false);
-    load();
-  }, action === "sync" ? "" : "sec"));
+  const projects = h("div"), notice = h("span", { class: "sub", "aria-live": "polite" });
+  const rows = [];
+  const selectAll = h("input", { type: "checkbox", onchange: () => {
+    for (const row of rows) row.check.checked = row.ready && selectAll.checked;
+    updateControls();
+  } });
+  const batch = btn("拉取所选", () => execute(rows.filter(row => row.check.checked), "pull"), "");
+  const reload = btn("刷新状态", load);
+  let busy = false;
+  function updateControls() {
+    const available = rows.filter(row => row.ready).length;
+    const selected = rows.filter(row => row.check.checked).length;
+    selectAll.checked = available > 0 && selected === available;
+    selectAll.indeterminate = selected > 0 && selected < available;
+    selectAll.disabled = busy || !available;
+    batch.disabled = busy || !selected;
+    batch.textContent = `拉取所选 (${selected})`;
+    reload.disabled = busy;
+    for (const row of rows) {
+      row.check.disabled = busy || !row.ready;
+      for (const button of row.buttons) button.disabled = row.check.disabled;
+    }
+  }
+  function addProject(project) {
+    const check = h("input", { type: "checkbox", onchange: updateControls });
+    const title = h("b", {}, project.name), state = h("div", {}, "读取中…");
+    const result = h("div", { role: "status" });
+    const details = h("details", { open: !project.id });
+    const row = { project, check, title, state, result, details, ready: false, buttons: [] };
+    const actions = project.id ? [["pull", "拉取"]] : [["pull", "拉取"], ["push", "上传"], ["sync", "同步（拉取 + 上传）"]];
+    row.buttons = actions.map(([action, text]) => btn(text, () => execute([row], action)));
+    projects.append(h("section", { class: "git-project" },
+      h("div", { class: "row" }, h("label", {}, check, " ", title), h("span", { style: "flex:1" }), row.buttons),
+      h("div", { class: "sub" }, project.path), state, result, details));
+    rows.push(row);
+  }
+  async function readStatus(row) {
+    const { project, state, details } = row;
+    try {
+      const s = await api("GET", project.id ? `/git/projects/${project.id}` : "/git");
+      if (!project.id) row.title.textContent = `${s.repo.split("/").pop()}（默认项目）`;
+      row.ready = !!s.sync_branch;
+      const counts = s.behind == null || s.ahead == null ? "无法比较" : `领先 ${s.ahead} / 落后 ${s.behind}`;
+      state.textContent = `${s.sync_branch || "不可拉取"} → ${s.branch || "分离 HEAD"} · ${counts} · 未提交 ${s.changes.length}`;
+      details.replaceChildren(h("summary", {}, "分支与文件详情"),
+        h("pre", {}, [`仓库：${s.repo}`, project.id ? "" : `提交范围：${s.path}`, `远端：${s.remote || "未配置"}`].filter(Boolean).join("\n")));
+      if (s.sync_branch) {
+        const snapshot = !s.tracked ? "本地没有远端分支记录，无法确认远端差异" : !s.has_head ? "本地分支尚无提交" : "";
+        details.append(direction("拉取", s.sync_branch, s.branch, s.incoming, s.behind, snapshot));
+        if (!project.id) details.append(direction("上传", s.branch, s.sync_branch, s.outgoing, s.ahead, snapshot));
+      }
+      details.append(h("section", { class: "git-preview" }, s.changes.length
+        ? list(`未提交改动 ${s.changes.length} 项${project.id ? "" : "（自动提交范围）"}`, s.changes, true) : "没有未提交的改动"));
+    } catch (error) {
+      row.ready = false;
+      state.textContent = error.message;
+      details.replaceChildren();
+    }
+    details.hidden = !details.childElementCount;
+    if (!row.ready) row.check.checked = false;
+  }
+  async function load() {
+    busy = true;
+    if (!rows.length) addProject({ name: "默认项目", path: "" });
+    updateControls();
+    notice.textContent = "读取中…";
+    try {
+      if (rows.length === 1) (await api("GET", "/git/projects")).forEach(addProject);
+      notice.textContent = `${rows.length} 个项目`;
+    } catch (error) { notice.textContent = `项目列表读取失败：${error.message}`; }
+    updateControls();
+    for (const row of rows) await readStatus(row);
+    busy = false;
+    updateControls();
+  }
+  async function execute(selected, action) {
+    if (busy) return;
+    busy = true;
+    updateControls();
+    for (const row of selected) row.result.textContent = "等待执行…";
+    for (const row of selected) {
+      row.result.textContent = "执行中…";
+      try {
+        const response = row.project.id ? await api("POST", `/git/projects/${row.project.id}/pull`, {})
+          : await api("POST", "/git/sync", { action });
+        row.result.textContent = action === "pull" ? `已拉取 ${response.pulled} 个提交`
+          : `提交 ${response.committed} 个文件，拉取 ${response.pulled} 个提交，推送 ${response.pushed} 个提交`;
+      } catch (error) { row.result.textContent = `执行失败：${error.message}`; }
+      await readStatus(row);
+    }
+    busy = false;
+    updateControls();
+  }
   const every = h("select", { id: "gitEvery", onchange: () => {
     try { localStorage.setItem("erp.gitEvery", every.value); } catch (e) { return toast("无法保存设置", true); }
     scheduleGit();
   } }, GIT_EVERY.map(m => h("option", { value: m }, m ? `每 ${m} 分钟` : "关闭")));
   every.value = getGitEvery();
-  showModal("Git 同步", info, h("div", { class: "row", style: "margin-top:12px" }, buttons), result,
-    field("自动同步（页面打开时生效）", every));
+  root.append(h("div", { class: "sect" }, "Git 同步", reload),
+    h("div", { class: "row" }, h("label", {}, selectAll, " 全选"), batch, notice),
+    h("p", { class: "sub" }, "远端状态以上次获取为准，文件路径相对仓库根目录。"), projects,
+    field("默认项目自动同步（页面打开时生效）", every));
   load();
 }
 scheduleGit();
@@ -607,7 +714,7 @@ $("#bAv").addEventListener("click", e => togglePop(e.currentTarget, () => menuIt
   { icon: "gear", text: "编辑个人资料", fn: () => { FLAG.editProfile = true; navigate("overview"); } },
   { icon: "roadmap", text: "甘特图功能开关 / 布局", fn: () => toTasks({ sub: "roadmap", optsOpen: true }) },
   { icon: "download", text: "导出甘特图 Excel", fn: () => exportGantt({}) },
-  { icon: "sync", text: "Git 同步", fn: showGit }, { sep: true },
+  { icon: "sync", text: "Git 同步", fn: () => navigate("git") }, { sep: true },
   { icon: "keyboard", text: "键盘快捷键", kbd: "?", fn: showHelp }])));
 
 function paintTimer() {
@@ -687,7 +794,7 @@ function issueRow(t, all = []) {
 }
 
 // ---------- 视图 ----------
-const views = {};
+const views = { git: showGit };
 
 // 活动图：最近 53 周，每列一周（周日在上），颜色深浅表示当天活动次数
 function heatmap(days) {

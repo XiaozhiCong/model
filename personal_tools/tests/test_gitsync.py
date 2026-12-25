@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from erp import gitsync
+from erp import gitsync, web
 from erp.db import ERPError
 
 
@@ -40,6 +40,25 @@ class GitSyncTests(unittest.TestCase):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         (repo / name).write_text(text)
 
+    def test_pull_projects(self):
+        os.environ["ERP_GIT_PATH"] = str(self.a / "sub")
+        self.write(self.a, "sub/new.txt", "update")
+        gitsync.sync(self.a)
+        self.write(self.b, "draft.txt", "draft")
+        os.environ["ERP_GIT_PROJECTS"] = os.pathsep.join(map(str, [self.a, self.b, self.b, self.remote]))
+        projects = web.git_projects(None, None, {}, {})
+        self.assertEqual([item["name"] for item in projects], ["b", "r.git"])
+        for key in [projects[1]["id"], "0" * 64]:
+            with self.assertRaises(ERPError):
+                gitsync.pull_project_path(key)
+        url = f"/api/git/projects/{projects[0]['id']}/pull"
+        match, handler = next((route.match(url), fn) for method, route, fn in web.ROUTES
+                              if method == "POST" and route.match(url))
+        result = handler(None, match, {}, {"action": "push", "path": str(self.a)})
+        self.assertEqual(result, {"pulled": 1, "committed": 0, "pushed": 0})
+        self.assertEqual((self.b / "sub/new.txt").read_text(), "update")
+        self.assertEqual(gitsync.status(self.b)["changes"], ["?? draft.txt"])
+
     def test_status_sync_branch(self):
         self.git(self.a, "branch", "-m", "local-work")
         self.git(self.a, "remote", "rename", "origin", "team")
@@ -50,6 +69,20 @@ class GitSyncTests(unittest.TestCase):
         self.assertIsNone(gitsync.status(self.a)["sync_branch"])
         self.git(self.b, "remote", "remove", "origin")
         self.assertIsNone(gitsync.status(self.b)["sync_branch"])
+
+    def test_directional_preview(self):
+        self.write(self.a, "远端 文件.txt", "remote")
+        gitsync.sync(self.a)
+        self.git(self.b, "fetch", "origin")
+        self.git(self.b, "rm", "f.txt")
+        self.git(self.b, "commit", "-m", "remove file")
+        self.write(self.b, "draft.txt", "draft")
+        status = gitsync.status(self.b)
+        self.assertEqual((status["behind"], status["ahead"]), (1, 1))
+        self.assertEqual(status["incoming"]["files"], ["A  远端 文件.txt"])
+        self.assertEqual(status["outgoing"]["files"], ["D  f.txt"])
+        self.assertIn("remove file", status["outgoing"]["commits"][0])
+        self.assertEqual(status["changes"], ["?? draft.txt"])
 
     def test_two_clones_exchange_changes(self):
         self.write(self.a, "a.txt", "a")
