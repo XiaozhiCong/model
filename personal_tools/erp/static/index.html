@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>个人 ERP 上位机</title>
+<style>
+:root { color-scheme:light; --h0:#ebedf0; --h1:#9be9a8; --h2:#40c463; --h3:#30a14e; --h4:#216e39; --shadow:rgba(140,149,159,.25); --bg:#fff; --sub:#f6f8fa; --card:#fff; --line:#d0d7de; --line2:#eaeef2; --pri:#0969da; --pribg:#ddf4ff; --txt:#1f2328; --mut:#656d76; --red:#d1242f; --grn:#1a7f37; --org:#9a6700;
+  --purple:#8250df; --hdr:#24292f; --tabul:#fd8c73; --hov:rgba(208,215,222,.32); --btng:#1f883d; --btngh:#1a7f37; --btnbg:#f6f8fa; --btnh:#eaeef2; --focus:rgba(9,105,218,.3);
+  --b-todo:#80ccff; --b-todo-bd:#0969da; --b-doing:#eac54f; --b-doing-bd:#bf8700; --b-done:#4ac26b; --b-done-bd:#1a7f37; --b-over:#ff8182; --b-over-bd:#cf222e; }
+:root[data-theme=dark] { color-scheme:dark; --h0:#161b22; --h1:#0e4429; --h2:#006d32; --h3:#26a641; --h4:#39d353; --shadow:rgba(1,4,9,.6); --bg:#0d1117; --sub:#161b22; --card:#0d1117; --line:#30363d; --line2:#21262d; --pri:#4493f8; --pribg:#388bfd26; --txt:#e6edf3; --mut:#848d97; --red:#f85149; --grn:#3fb950; --org:#d29922;
+    --purple:#ab7df8; --hdr:#010409; --hov:rgba(177,186,196,.12); --btng:#238636; --btngh:#2ea043; --btnbg:#212830; --btnh:#2a313c; --focus:rgba(68,147,248,.4);
+    --b-todo:#1f6feb; --b-todo-bd:#388bfd; --b-doing:#9e6a03; --b-doing-bd:#d29922; --b-done:#238636; --b-done-bd:#3fb950; --b-over:#da3633; --b-over-bd:#f85149; }
+* { box-sizing: border-box; }
+body { margin:0; font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,"Noto Sans CJK SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--txt); }
+/* ---- GitHub 全局顶栏（一级菜单） ---- */
+.gh { position:sticky; top:0; z-index:30; display:flex; align-items:center; gap:12px; height:60px; padding:0 24px; background:var(--sub); border-bottom:1px solid var(--line); }
+.gh .spacer { flex:1; }
+.ib { display:inline-flex; align-items:center; justify-content:center; gap:4px; height:32px; min-width:32px; padding:0 8px; border:1px solid var(--line); border-radius:6px; background:var(--sub); color:var(--txt); cursor:pointer; position:relative; font:inherit; font-size:13px; }
+.ib:hover { background:var(--btnh); }
+.ib.av { padding:0; width:32px; border-radius:50%; color:#fff; font-weight:600; border-color:transparent; }
+.ib .badge { position:absolute; top:-6px; right:-6px; min-width:16px; height:16px; padding:0 4px; border-radius:8px; background:var(--pri); color:#fff; font-size:10px; line-height:16px; text-align:center; }
+.logo { display:flex; align-items:center; gap:8px; color:var(--txt); font-weight:600; text-decoration:none; white-space:nowrap; cursor:pointer; }
+.crumb { color:var(--mut); font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.crumb b { color:var(--txt); font-weight:600; }
+.gsearch { position:relative; width:300px; max-width:32vw; }
+.gsearch input { width:100%; padding:3px 30px 3px 12px; height:32px; background:var(--bg); }
+.gsearch kbd { position:absolute; right:8px; top:6px; pointer-events:none; }
+#timerbar { font-size:13px; color:var(--mut); white-space:nowrap; display:flex; align-items:center; gap:8px; }
+.pop { position:fixed; z-index:60; min-width:200px; max-width:440px; max-height:72vh; overflow:auto; background:var(--bg); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 24px var(--shadow); padding:8px 0; }
+.pop .mh { padding:4px 16px; font-size:12px; font-weight:600; color:var(--mut); }
+.pop hr { border:0; border-top:1px solid var(--line); margin:8px 0; }
+.mi { display:flex; align-items:center; gap:8px; margin:0 8px; padding:6px 8px; border-radius:6px; cursor:pointer; color:var(--txt); font-size:14px; }
+.mi:hover { background:var(--hov); }
+.mi .ico2 { color:var(--mut); flex:none; }
+.mi .mk { width:16px; color:var(--pri); flex:none; }
+.mi .mt { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mi small { color:var(--mut); }
+.pop .none { padding:8px 16px; color:var(--mut); }
+.drawer { position:fixed; top:0; bottom:0; left:0; width:300px; z-index:50; background:var(--bg); border-right:1px solid var(--line); box-shadow:8px 0 24px var(--shadow); transform:translateX(-102%); transition:transform .18s; padding:16px 8px; overflow:auto; }
+.drawer.open { transform:none; }
+.drawer .dh { display:flex; align-items:center; justify-content:space-between; padding:0 8px 12px; font-weight:600; }
+.scrim { position:fixed; inset:0; z-index:45; background:rgba(1,4,9,.45); }
+.modal { position:fixed; inset:0; z-index:70; display:grid; place-items:center; background:rgba(1,4,9,.5); }
+.modal > div { background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:16px 24px; width:min(520px,92vw); max-height:86vh; overflow:auto; box-shadow:0 8px 24px var(--shadow); }
+.modal h3 { margin:0 0 12px; font-size:16px; }
+.krow { display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid var(--line2); }
+/* ---- 二级菜单：个人主页标签栏 ---- */
+.tabs { position:sticky; top:60px; z-index:20; display:flex; gap:8px; overflow-x:auto; overflow-y:hidden; background:var(--bg); border-bottom:1px solid var(--line); padding:0 24px; }
+.tab { background:none; border:0; color:var(--txt); padding:0 8px; cursor:pointer; font:inherit; position:relative; height:48px; display:flex; align-items:center; white-space:nowrap; }
+.tab > span { display:flex; align-items:center; gap:8px; padding:4px 8px; border-radius:6px; }
+.tab:hover > span { background:var(--hov); }
+.tab .ico2 { color:var(--mut); }
+.tab.on { font-weight:600; }
+.tab.on::after { content:""; position:absolute; left:8px; right:8px; bottom:0; height:2px; border-radius:6px; background:var(--tabul); }
+.cnt { min-width:20px; padding:0 6px; border-radius:2em; background:rgba(175,184,193,.2); font-size:12px; font-weight:500; line-height:18px; text-align:center; color:var(--txt); }
+/* ---- 三级：视图标签（列表 / 看板 / 甘特图） ---- */
+.vtabs { display:flex; align-items:center; gap:4px; border-bottom:1px solid var(--line); margin-bottom:16px; flex-wrap:wrap; }
+.vtab { background:none; border:0; border-bottom:2px solid transparent; margin-bottom:-1px; color:var(--mut); padding:8px 12px; cursor:pointer; font:inherit; display:flex; align-items:center; gap:6px; }
+.vtab:hover { color:var(--txt); }
+.vtab.on { color:var(--txt); font-weight:600; border-bottom-color:var(--tabul); }
+.vtabs .spacer { flex:1; }
+.vtabs .btn, .vtabs .ib { margin-bottom:6px; }
+.pbar { display:flex; align-items:center; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+.pbar .bar { width:120px; }
+/* ---- 页面布局：左侧个人资料 + 右侧内容 ---- */
+.wrap { max-width:1280px; margin:0 auto; padding:24px 32px; display:grid; grid-template-columns:296px minmax(0,1fr); gap:24px; }
+.wrap.nosb { grid-template-columns:minmax(0,1fr); }
+.wrap.nosb #side { display:none; }
+@media (max-width:1012px) { .wrap { grid-template-columns:minmax(0,1fr); padding:16px; } .gh, .tabs { padding:0 12px; } .gsearch { display:none; } }
+.avatar { width:100%; max-width:296px; aspect-ratio:1; border-radius:50%; display:grid; place-items:center; color:#fff; font-size:96px; font-weight:600; border:1px solid var(--line); }
+@media (max-width:1012px) { .avatar { width:96px; font-size:44px; } }
+.avatar img, .ib.av img { display:block; width:100%; aspect-ratio:1; border-radius:50%; object-fit:cover; }
+.pname { font-size:24px; font-weight:600; line-height:1.25; margin-top:16px; word-break:break-all; }
+.pbio { color:var(--mut); font-size:20px; font-weight:300; }
+.pdesc { margin:8px 0; white-space:pre-wrap; }
+#side .btn { width:100%; margin:8px 0; }
+#side h3 { font-size:16px; font-weight:600; margin:16px 0 8px; padding-top:16px; border-top:1px solid var(--line); }
+.sbl { display:flex; align-items:center; gap:8px; padding:2px 0; color:var(--mut); cursor:pointer; }
+.sbl:hover { color:var(--pri); }
+.sbl b { color:var(--txt); }
+/* ---- 项目卡片 / 仓库式列表 ---- */
+.pins { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; margin-bottom:16px; }
+.pin { border:1px solid var(--line); border-radius:6px; padding:16px; display:flex; flex-direction:column; gap:8px; cursor:pointer; min-width:0; }
+.pin:hover { background:var(--hov); }
+.pin .pn { font-weight:600; color:var(--pri); display:flex; align-items:center; gap:8px; }
+.pin .pd { color:var(--mut); font-size:12px; flex:1; }
+.pin .pf { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--mut); }
+.pin .bar { flex:1; }
+.sect { display:flex; align-items:center; justify-content:space-between; margin:0 0 8px; font-size:16px; font-weight:400; }
+.sect a { font-size:12px; cursor:pointer; }
+.rrow { display:flex; justify-content:space-between; gap:16px; padding:24px 0; border-bottom:1px solid var(--line); }
+.rrow:first-child { border-top:1px solid var(--line); }
+.rname { font-size:20px; font-weight:600; color:var(--pri); cursor:pointer; display:inline-flex; align-items:center; gap:8px; }
+.rname:hover { text-decoration:underline; }
+.rrow .pd { color:var(--mut); margin:4px 0 8px; }
+.rrow .rside { display:flex; flex-direction:column; align-items:flex-end; gap:8px; min-width:150px; }
+.rrow .rside .bar { width:150px; }
+.rfilter { display:flex; gap:8px; padding-bottom:16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+.rfilter input { flex:1; min-width:160px; }
+/* ---- 活动图（贡献图）与动态 ---- */
+.heat { overflow-x:auto; padding-bottom:4px; }
+.hmonths { position:relative; height:16px; margin-left:26px; font-size:11px; color:var(--mut); }
+.hmonths span { position:absolute; top:0; white-space:nowrap; }
+.hbody { display:flex; gap:6px; }
+.hdays { display:grid; grid-template-rows:repeat(7,10px); gap:3px; font-size:10px; line-height:10px; color:var(--mut); width:20px; }
+.hgrid { display:grid; grid-template-rows:repeat(7,10px); grid-auto-flow:column; grid-auto-columns:10px; gap:3px; }
+.hc { width:10px; height:10px; border-radius:2px; background:var(--h0); outline:1px solid rgba(31,35,40,.06); outline-offset:-1px; }
+.hc.lv1 { background:var(--h1); } .hc.lv2 { background:var(--h2); } .hc.lv3 { background:var(--h3); } .hc.lv4 { background:var(--h4); }
+.hc.blank { background:none; outline:none; }
+.hleg { display:flex; justify-content:flex-end; align-items:center; gap:4px; font-size:12px; color:var(--mut); margin-top:8px; }
+.evm { font-weight:600; padding:8px 0; border-bottom:1px solid var(--line); position:relative; }
+.ev { display:flex; gap:12px; padding:8px 0 8px 4px; align-items:flex-start; }
+.evi { width:24px; height:24px; border-radius:50%; background:var(--sub); border:1px solid var(--line); display:grid; place-items:center; flex:none; color:var(--mut); }
+.evt { flex:1; min-width:0; word-break:break-word; cursor:pointer; }
+.evt:hover { color:var(--pri); }
+.evd { color:var(--mut); font-size:12px; white-space:nowrap; }
+/* ---- 项目看板 ---- */
+.board { display:grid; grid-template-columns:repeat(3,minmax(220px,1fr)); gap:16px; align-items:start; overflow-x:auto; }
+.col { background:var(--sub); border:1px solid var(--line); border-radius:6px; min-width:220px; }
+.col.over { outline:2px dashed var(--pri); outline-offset:-2px; }
+.colh { display:flex; align-items:center; gap:8px; padding:12px; font-weight:600; }
+.cards { padding:0 8px 8px; display:flex; flex-direction:column; gap:8px; min-height:56px; }
+.kc { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px 12px; cursor:grab; }
+.kc:hover { border-color:var(--mut); }
+.kc .ititle { font-size:14px; }
+.ibox > .irow:first-child { border-top:0; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:16px; margin-bottom:16px; }
+.card h2 { font-size:14px; font-weight:600; margin:-16px -16px 16px; padding:12px 16px; background:var(--sub); border-bottom:1px solid var(--line); border-radius:6px 6px 0 0; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr)); gap:16px; }
+.grid > .card { overflow-x:auto; }
+.grid > .card { margin:0; }
+.stats { display:flex; gap:12px; flex-wrap:wrap; }
+.stat { flex:1; min-width:110px; background:var(--sub); border:1px solid var(--line); border-radius:6px; padding:10px 12px; }
+.stat b { display:block; font-size:20px; font-weight:600; }
+.stat span { color:var(--mut); font-size:12px; }
+form.row, .row { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; margin-bottom:12px; }
+label { display:flex; flex-direction:column; font-size:12px; font-weight:600; color:var(--txt); gap:4px; }
+input, select, textarea { font:inherit; font-weight:400; padding:5px 12px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--txt); box-shadow:inset 0 1px 0 rgba(208,215,222,.2); }
+input[type=checkbox] { padding:0; box-shadow:none; }
+input:focus, select:focus, textarea:focus { outline:none; border-color:var(--pri); box-shadow:inset 0 0 0 1px var(--pri), 0 0 0 3px var(--focus); }
+textarea { width:100%; min-height:70px; resize:vertical; }
+button.btn { font:inherit; font-weight:500; padding:5px 16px; border-radius:6px; border:1px solid rgba(31,35,40,.15); background:var(--btng); color:#fff; cursor:pointer; box-shadow:0 1px 0 rgba(31,35,40,.1); white-space:nowrap; }
+button.btn:hover { background:var(--btngh); }
+button.btn.sec { background:var(--btnbg); color:var(--txt); border-color:var(--line); box-shadow:0 1px 0 rgba(31,35,40,.04); }
+button.btn.sec:hover { background:var(--btnh); }
+button.btn.danger { background:var(--btnbg); color:var(--red); border-color:var(--line); }
+button.btn.danger:hover { background:var(--red); color:#fff; border-color:var(--red); }
+button.btn.sm { padding:0 12px; font-size:12px; line-height:26px; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:8px 12px; border-bottom:1px solid var(--line2); vertical-align:top; }
+th { font-size:12px; color:var(--mut); font-weight:600; background:var(--sub); border-bottom:1px solid var(--line); }
+tbody tr:hover td { background:var(--hov); }
+.act { display:flex; gap:4px; white-space:nowrap; }
+.overdue { color:var(--red); }
+.star.on .ico { color:#e3b341; fill:#e3b341; }
+.uav { width:48px; height:48px; flex:none; border-radius:50%; display:grid; place-items:center; color:#fff; font-size:20px; font-weight:600; }
+.urow { display:flex; gap:16px; align-items:flex-start; padding:16px 0; border-bottom:1px solid var(--line); }
+.urow .imain b { font-size:16px; margin-right:8px; }
+.lang { display:flex; height:8px; border-radius:6px; overflow:hidden; background:var(--line2); gap:2px; }
+.langs { display:flex; flex-wrap:wrap; gap:4px 16px; margin:8px 0 16px; font-size:12px; }
+.langs a { color:var(--txt); cursor:pointer; display:flex; align-items:center; gap:4px; }
+.langs a.on { font-weight:600; }
+.langs i, .lang i { display:block; background:hsl(var(--hue) 65% 50%); }
+.langs i { width:8px; height:8px; border-radius:50%; }
+.newform label.wide { width:100%; }
+.rrow > .act { align-self:flex-start; }
+.tabs { scrollbar-width:none; }
+.empty { color:var(--mut); padding:8px 0; }
+.bar { height:8px; background:var(--line2); border-radius:4px; overflow:hidden; min-width:80px; }
+.bar i { display:block; height:100%; background:var(--grn); }
+.pos { color:var(--grn); } .neg { color:var(--red); }
+#toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--hdr); color:#f0f6fc; border:1px solid var(--line); padding:8px 16px; border-radius:6px; box-shadow:0 8px 24px rgba(1,4,9,.3); opacity:0; transition:.2s; pointer-events:none; z-index:80; }
+#toast.show { opacity:1; } #toast.err { background:var(--red); border-color:var(--red); }
+details summary { cursor:pointer; }
+.gwrap { overflow:auto; max-height:70vh; border:1px solid var(--line); border-radius:6px; background:var(--bg); }
+.ginner { position:relative; display:inline-block; min-width:100%; }
+.ghead, .grow { display:flex; }
+.gcorner, .glabel { position:sticky; left:0; z-index:3; flex:none; width:var(--lw,240px); background:var(--bg); border-right:1px solid var(--line); border-bottom:1px solid var(--line2); padding:0 8px; height:var(--rh,30px); line-height:var(--rh,30px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gcorner { background:var(--sub); color:var(--mut); font-size:12px; font-weight:600; z-index:4; border-bottom-color:var(--line); }
+.gmonths, .gdays { display:flex; background:var(--sub); }
+.gmonth { height:18px; line-height:18px; font-size:11px; color:var(--mut); border-left:1px solid var(--line); padding-left:4px; overflow:hidden; white-space:nowrap; }
+.gd { height:18px; line-height:18px; font-size:10px; text-align:center; color:var(--mut); flex:none; }
+.gd.we { background:var(--line2); } .gd.td { background:var(--red); color:#fff; }
+.ghead .gcorner { height:36px; line-height:36px; }
+.gtl { position:relative; height:var(--rh,30px); flex:none; border-bottom:1px solid var(--line2); background-image:repeating-linear-gradient(to right, transparent 0, transparent calc(var(--dw) - 1px), var(--line2) calc(var(--dw) - 1px), var(--line2) var(--dw)); }
+.gbar { position:absolute; top:4px; height:calc(var(--rh,30px) - 8px); border-radius:6px; background:var(--b-todo); border:1px solid var(--b-todo-bd); cursor:grab; touch-action:none; user-select:none; }
+.gbar.doing { background:var(--b-doing); border-color:var(--b-doing-bd); }
+.gbar.done { background:var(--b-done); border-color:var(--b-done-bd); }
+.gbar.overdue { background:var(--b-over); border-color:var(--b-over-bd); }
+.gbar.drag { opacity:.75; cursor:grabbing; box-shadow:0 8px 24px rgba(1,4,9,.3); }
+.gbar .rh { position:absolute; right:0; top:0; width:6px; height:100%; cursor:ew-resize; }
+.gtoday { position:absolute; top:0; bottom:0; width:2px; background:var(--red); opacity:.6; z-index:2; pointer-events:none; }
+.legend { display:flex; gap:14px; font-size:12px; color:var(--mut); margin-top:8px; }
+.legend i { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; margin-right:4px; }
+.legend i.l-todo { background:var(--b-todo); } .legend i.l-doing { background:var(--b-doing); } .legend i.l-done { background:var(--b-done); } .legend i.l-over { background:var(--b-over); }
+pre { white-space:pre-wrap; margin:6px 0 0; font:inherit; color:var(--mut); }
+.sub { font-size:12px; color:var(--mut); }
+.gbar.rollup { background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.14) 0 4px,transparent 4px 8px); cursor:default; }
+.gbar.pick { outline:2px solid var(--pri); outline-offset:1px; }
+.gdraw .gbar { cursor:crosshair; }
+.gproj { position:absolute; top:calc(var(--rh,30px) / 2 - 4px); height:8px; border-radius:2px; background:var(--mut); }
+.grow.gp .glabel, .grow.gp .gtl { background-color:var(--sub); font-weight:600; }
+.tg { display:inline-block; width:14px; cursor:pointer; color:var(--mut); user-select:none; }
+.gplus { float:right; cursor:pointer; color:var(--pri); padding:0 4px; font-weight:400; }
+.glinks { position:absolute; left:0; top:0; pointer-events:none; z-index:2; }
+.ghit { pointer-events:stroke; cursor:pointer; }
+.gdraw .ghit { pointer-events:none; }
+.glab2 { font-size:11px; fill:var(--txt); paint-order:stroke; stroke:var(--bg); stroke-width:3px; stroke-linejoin:round; }
+.hint { color:var(--mut); font-size:12px; margin:0 0 8px; }
+.swatch { display:inline-block; width:44px; vertical-align:middle; }
+.gsec { border-top:1px solid var(--line); padding-top:12px; margin-top:12px; }
+.gsec h3 { font-size:14px; font-weight:600; margin:0 0 8px; }
+label.chk { flex-direction:row; align-items:center; gap:4px; color:var(--txt); font-size:13px; font-weight:400; }
+.gopts { margin-bottom:4px; }
+.gopts summary { color:var(--pri); font-size:13px; }
+.gname { cursor:pointer; }
+.gname:hover { color:var(--pri); text-decoration:underline; }
+.glabel.gsel { background:var(--pribg); box-shadow:inset 3px 0 0 var(--pri); }
+tr.selrow td { background:var(--pribg); }
+.gbar.sel { box-shadow:0 0 0 2px var(--pri); }
+a, .gplus, .gname:hover { color:var(--pri); }
+/* ---- GitHub Issues 风格：任务列表 / 详情 ---- */
+.ico { vertical-align:text-bottom; flex:none; }
+.ic-todo { color:var(--grn); } .ic-doing { color:var(--org); } .ic-done { color:var(--purple); }
+.lbl { display:inline-block; padding:0 7px; font-size:12px; font-weight:500; line-height:18px; border-radius:2em; white-space:nowrap; border:1px solid hsl(var(--hue) 80% 45% / .4); background:hsl(var(--hue) 80% 45% / .15); color:color-mix(in srgb, hsl(var(--hue) 80% 40%) 55%, var(--txt)); }
+.ilist { margin-bottom:16px; }
+.isearch { display:flex; gap:8px; margin-bottom:16px; }
+.isearch input { flex:1; min-width:0; }
+.ibox { border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+.ihead { display:flex; align-items:center; gap:16px; flex-wrap:wrap; background:var(--sub); padding:12px 16px; }
+.itabs { display:flex; gap:16px; flex:1; }
+.itab { background:none; border:0; cursor:pointer; color:var(--mut); font:inherit; padding:0; display:flex; gap:6px; align-items:center; }
+.itab:hover { color:var(--txt); } .itab.on { color:var(--txt); font-weight:600; }
+.ifilters { display:flex; gap:4px; flex-wrap:wrap; }
+.ifilters select { border:0; background:none; box-shadow:none; color:var(--mut); padding:0 4px; cursor:pointer; }
+.ifilters select:hover { color:var(--txt); }
+.irow { display:flex; gap:8px; padding:8px 16px; border-top:1px solid var(--line); cursor:pointer; }
+.irow:hover { background:var(--hov); }
+.irow > .ico { margin-top:4px; }
+.imain { flex:1; min-width:0; }
+.ititle { font-weight:600; color:var(--txt); word-break:break-word; }
+.irow:hover .ititle { color:var(--pri); }
+.imeta { font-size:12px; color:var(--mut); }
+.iside { font-size:12px; color:var(--mut); white-space:nowrap; align-self:center; display:flex; gap:6px; align-items:center; }
+.iside .bar { width:48px; min-width:0; }
+.iempty { text-align:center; padding:40px 16px; color:var(--mut); border-top:1px solid var(--line); }
+.iempty b { display:block; font-size:18px; color:var(--txt); margin-top:8px; font-weight:600; }
+.dgrid { display:grid; grid-template-columns:minmax(0,1fr) 256px; gap:24px; }
+@media (max-width:860px) { .dgrid { grid-template-columns:1fr; } }
+.dtitle { font-size:28px; font-weight:400; line-height:1.25; margin:0 0 8px; word-break:break-word; }
+.dtitle small { color:var(--mut); font-weight:300; }
+.dmeta { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; color:var(--mut); padding-bottom:16px; margin-bottom:16px; border-bottom:1px solid var(--line); }
+.spill { display:inline-flex; gap:4px; align-items:center; padding:4px 12px; border-radius:2em; color:#fff; font-weight:500; }
+.spill .ico { color:#fff; }
+.spill.todo { background:var(--btng); } .spill.doing { background:var(--org); } .spill.done { background:var(--purple); }
+.cbox { border:1px solid var(--line); border-radius:6px; margin-bottom:16px; overflow:hidden; }
+.cbox .ch { display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--sub); padding:6px 16px; border-bottom:1px solid var(--line); color:var(--mut); font-size:13px; }
+.cbox .ch b { color:var(--txt); }
+.cbox .cb { padding:12px 16px; }
+.cbox pre { color:var(--txt); margin:0; }
+.srow { display:flex; align-items:center; gap:8px; padding:6px 16px; border-top:1px solid var(--line2); }
+.srow:first-of-type { border-top:0; }
+.dside { padding:0 0 16px; margin-bottom:16px; border-bottom:1px solid var(--line); }
+.dside h4 { font-size:12px; color:var(--mut); font-weight:600; margin:0 0 8px; }
+.dside select, .dside input { width:100%; }
+.tli { position:relative; padding:0 0 12px 20px; color:var(--mut); font-size:13px; }
+.tli::before { content:""; position:absolute; left:4px; top:8px; width:8px; height:8px; border-radius:50%; background:var(--line); }
+.tli::after { content:""; position:absolute; left:7px; top:16px; bottom:0; width:2px; background:var(--line2); }
+.tli:last-child::after { display:none; }
+kbd { font:11px monospace; padding:1px 5px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; background:var(--sub); }
+</style>
+<script>
+// 在渲染前解析主题（自动 / 浅色 / 深色），避免闪烁
+(function () {
+  let t = "auto"; try { t = localStorage.getItem("erp.theme") || "auto"; } catch (e) {}
+  const dark = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+})();
+</script>
+</head>
+<body>
+<header class="gh">
+  <button class="ib" id="bMenu" title="打开菜单" aria-label="打开菜单"></button>
+  <a class="logo" id="logo" title="返回个人主页"></a>
+  <div class="crumb" id="crumb"></div>
+  <div class="spacer"></div>
+  <div class="gsearch"><input id="gsearch" type="search" placeholder="搜索任务、笔记、联系人…" autocomplete="off"><kbd>/</kbd></div>
+  <div id="timerbar"></div>
+  <button class="ib" id="bPlus" title="新建…"></button>
+  <button class="ib" id="bBell" title="通知"></button>
+  <button class="ib av" id="bAv" title="账户与设置"></button>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<div class="wrap" id="wrap"><aside id="side"></aside><main id="view"></main></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+// 所有动态内容均通过 DOM API / 文本节点写入，避免 XSS
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "value") e.value = v;
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c);
+  return e;
+}
+async function api(method, path, body) {
+  const r = await fetch("/api" + path, {
+    method, headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || r.statusText);
+  return d;
+}
+let toastTimer;
+function toast(msg, err) {
+  const t = $("#toast"); t.textContent = msg; t.className = "show" + (err ? " err" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = "", 2500);
+}
+async function act(fn, okMsg) {
+  try { await fn(); if (okMsg) toast(okMsg); await refresh(); }
+  catch (e) { toast(e.message, true); }
+}
+const qs = o => { const p = new URLSearchParams(); for (const [k, v] of Object.entries(o)) if (v) p.set(k, v); const s = p.toString(); return s ? "?" + s : ""; };
+const money = c => (c / 100).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dur = s => { s = Math.floor(s); const hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60; return hh ? `${hh}h${String(mm).padStart(2, "0")}m` : `${mm}m${String(ss).padStart(2, "0")}s`; };
+const PRI = { 1: "高", 2: "中", 3: "低" }, ST = { todo: "待办", doing: "进行中", done: "已完成" };
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+function field(label, input) { return h("label", {}, label, input); }
+const SVGNS = "http://www.w3.org/2000/svg";
+function sv(tag, attrs = {}, ...kids) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v);
+  for (const c of kids) if (c != null) e.append(c);
+  return e;
+}
+function table(headers, rows, empty = "（无数据）", rowCls = null) {
+  if (!rows.length) return h("div", { class: "empty" }, empty);
+  return h("table", {}, h("thead", {}, h("tr", {}, headers.map(x => h("th", {}, x)))),
+    h("tbody", {}, rows.map((r, i) => h("tr", { class: rowCls ? rowCls(i) : "" }, r.map(c => h("td", {}, c))))));
+}
+const actions = (...btns) => h("div", { class: "act" }, btns);
+const btn = (text, fn, cls = "sec") => h("button", { class: `btn sm ${cls}`, type: "button", onclick: fn }, text);
+const confirmDo = (msg, fn) => () => { if (confirm(msg)) fn(); };
+
+// ---------- GitHub 风格组件：状态图标、彩色标签、相对时间 ----------
+const hueOf = s => { let x = 0; for (const c of s) x = (x * 31 + c.codePointAt(0)) % 360; return x; };
+const lbl = (text, hue = hueOf(text)) => h("span", { class: "lbl", style: `--hue:${hue}` }, text);
+const ICON = {
+  ring: "M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z",
+  dot: "M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z",
+  half: "M8 3.5a4.5 4.5 0 0 1 0 9Z",
+  ringC: "M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0Zm-1.5 0a6.5 6.5 0 1 0-13 0 6.5 6.5 0 0 0 13 0Z",
+  check: "M11.28 6.78a.75.75 0 0 0-1.06-1.06L7.25 8.69 5.78 7.22a.75.75 0 0 0-1.06 1.06l2 2a.75.75 0 0 0 1.06 0l3.5-3.5Z",
+};
+const STICON = { todo: ["ring", "dot"], doing: ["ring", "half"], done: ["ringC", "check"] };
+const stIcon = (status, size = 16) => sv("svg", { viewBox: "0 0 16 16", width: size, height: size, fill: "currentColor", "fill-rule": "evenodd", class: "ico ic-" + status },
+  ...STICON[status].map(k => sv("path", { d: ICON[k] })));
+function rel(s) {
+  if (!s) return "";
+  const m = (Date.now() - parseTs(s)) / 60000;
+  if (!(m >= 1)) return "刚刚";
+  if (m < 60) return `${Math.floor(m)} 分钟前`;
+  if (m < 1440) return `${Math.floor(m / 60)} 小时前`;
+  if (m < 43200) return `${Math.floor(m / 1440)} 天前`;
+  return s.slice(0, 10);
+}
+
+// ---------- 全局状态 ----------
+let D = null;       // 仪表盘数据（含计数、通知、计时器），每次 refresh 重新加载
+let timer = null;
+const FLAG = { tasks: null, focus: null, newProject: false, editProfile: false };  // 跨页面跳转时传递的一次性参数
+const parseTs = s => new Date(s.replace(" ", "T"));
+const profile = () => { try { return { name: "我的主页", bio: "", avatar: "", ...JSON.parse(localStorage.getItem("erp.profile") || "{}") }; } catch (e) { return { name: "我的主页", bio: "", avatar: "" }; } };
+const saveProfile = p => { try { localStorage.setItem("erp.profile", JSON.stringify(p)); return true; } catch (e) { return false; } };  // 隐私模式或存储已满时返回 false
+// 头像：有上传图片时显示图片，否则显示首字色块
+function paintAvatar(el, p) {
+  el.replaceChildren(p.avatar ? h("img", { src: p.avatar, alt: "头像" }) : [...p.name][0] || "我");
+  el.style.background = p.avatar ? "" : `hsl(${hueOf(p.name)} 50% 42%)`;
+  return el;
+}
+async function readAvatar(file) {
+  if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) throw new Error("请选择 PNG / JPG / GIF / WebP 图片");
+  if (file.size > 10 * 1024 * 1024) throw new Error("图片不能超过 10MB");
+  let img;
+  try { img = await createImageBitmap(file); } catch (e) { throw new Error("无法读取该图片"); }
+  const side = Math.min(img.width, img.height), maxDataLength = 4 * 1024 * 1024;
+  const cv = h("canvas"), ctx = cv.getContext("2d");
+  try {
+    for (let out = Math.min(side, 2048); out > 0; out = Math.floor(out * 0.75)) {
+      cv.width = cv.height = out;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, out, out);
+      const data = cv.toDataURL("image/webp", 0.95);
+      if (data === "data:,") break;
+      if (data.length <= maxDataLength) return data;
+    }
+    throw new Error("无法生成头像，请更换图片");
+  } finally { img.close(); }
+}
+const getStars = () => { try { const v = JSON.parse(localStorage.getItem("erp.stars") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+const saveStars = v => { try { localStorage.setItem("erp.stars", JSON.stringify(v)); } catch (e) { /* 隐私模式：忽略 */ } };
+const getTheme = () => { try { return localStorage.getItem("erp.theme") || "auto"; } catch (e) { return "auto"; } };
+function applyTheme() {
+  const t = getTheme();
+  document.documentElement.dataset.theme = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+}
+function setTheme(t) { try { localStorage.setItem("erp.theme", t); } catch (e) { /* 忽略 */ } applyTheme(); }
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+
+// ---------- 线性图标（16x16） ----------
+const IC = {
+  menu: "M2 4h12M2 8h12M2 12h12", plus: "M8 3v10M3 8h10", caret: "M4.5 6.5L8 10l3.5-3.5",
+  bell: "M8 2a4 4 0 0 0-4 4v2.5L2.5 11.5h11L12 8.5V6a4 4 0 0 0-4-4ZM6.5 13.5a1.5 1.5 0 0 0 3 0",
+  search: "M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM10.5 10.5L14 14",
+  home: "M2 8L8 2.5 14 8M3.5 7v6.5h9V7", project: "M3 2.5h8.5A1.5 1.5 0 0 1 13 4v9.5H4.5A1.5 1.5 0 0 1 3 12V2.5ZM3 12a1.5 1.5 0 0 1 1.5-1.5H13",
+  note: "M4 1.5h5l3.5 3.5v9.5H4v-13ZM9 1.5V5h3.5M6 8h4M6 10.5h4",
+  people: "M8 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM3 13.5c0-2.5 2.2-4 5-4s5 1.5 5 4",
+  finance: "M2 4h12v8H2V4ZM2 7h12", check: "M3 8.5l3.5 3.5L13 4.5",
+  board: "M2 3h3.5v10H2V3ZM6.5 3H10v6H6.5V3ZM11 3h3v8h-3V3Z", roadmap: "M2 4h6M5 8h8M3 12h7", table: "M2 3h12v10H2V3ZM2 6.5h12M2 10h12",
+  clock: "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2ZM8 5v3l2 1.5", gear: "M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4",
+  sync: "M13.5 7A5.5 5.5 0 0 0 4 4.2M2.5 9a5.5 5.5 0 0 0 9.5 2.8M4 1.5v3h3M12 14.5v-3H9",
+  star: "M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6Z", download: "M8 2v8M4.5 7L8 10.5 11.5 7M3 13.5h10", keyboard: "M1.5 4h13v8h-13V4ZM4 7h1M7.5 7h1M11 7h1M5 10h6", x: "M4 4l8 8M12 4l-8 8", back: "M10 3L5 8l5 5",
+};
+const ic = (name, size = 16) => sv("svg", { viewBox: "0 0 16 16", width: size, height: size, fill: "none", stroke: "currentColor", "stroke-width": 1.5,
+  "stroke-linecap": "round", "stroke-linejoin": "round", class: "ico ico2" }, sv("path", { d: IC[name] }));
+
+// ---------- 弹出菜单 / 侧边抽屉 / 对话框 ----------
+let popEl = null, popAnchor = null;
+function closePop() { if (popEl) { popEl.remove(); popEl = null; popAnchor = null; } }
+function openPop(anchor, content, { align = "right", width = 0 } = {}) {
+  closePop();
+  const el = h("div", { class: "pop" }, content);
+  if (width) el.style.width = width + "px";
+  document.body.append(el);
+  const r = anchor.getBoundingClientRect(), w = el.offsetWidth;
+  el.style.top = r.bottom + 6 + "px";
+  el.style.left = Math.max(8, Math.min(innerWidth - w - 8, align === "right" ? r.right - w : r.left)) + "px";
+  popEl = el; popAnchor = anchor;
+  return el;
+}
+document.addEventListener("mousedown", e => { if (popEl && !popEl.contains(e.target) && !(popAnchor && popAnchor.contains(e.target))) closePop(); });
+// items: {h:标题} | {sep:true} | {text, icon|ico, check, small, kbd, fn}
+function menuItems(items) {
+  return items.map(it => it.sep ? h("hr") : it.h ? h("div", { class: "mh" }, it.h)
+    : h("div", { class: "mi", onclick: () => { closePop(); if (it.fn) it.fn(); } },
+      "check" in it ? h("span", { class: "mk" }, it.check ? ic("check") : null) : (it.ico || (it.icon ? ic(it.icon) : null)),
+      h("span", { class: "mt" }, it.text), it.small ? h("small", {}, it.small) : null, it.kbd ? h("kbd", {}, it.kbd) : null));
+}
+function showModal(title, ...body) {
+  const m = h("div", { class: "modal", onclick: e => { if (e.target === m) m.remove(); } },
+    h("div", {}, h("h3", {}, title), ...body, h("div", { class: "row", style: "margin:12px 0 0" }, btn("关闭", () => m.remove()))));
+  document.body.append(m);
+}
+const SHORTCUTS = [["/", "聚焦全局搜索"], ["c", "新建任务"], ["g 然后 o", "跳转到概览"], ["g 然后 p", "跳转到项目"], ["g 然后 t", "跳转到任务"],
+  ["g 然后 n", "跳转到笔记"], ["g 然后 c", "跳转到联系人"], ["g 然后 f", "跳转到收支"], ["g 然后 h", "跳转到习惯"], ["g 然后 s", "跳转到星标"], ["Esc", "关闭菜单 / 返回任务列表"], ["?", "显示本帮助"]];
+const GO = { o: "overview", p: "projects", t: "tasks", n: "notes", c: "contacts", f: "finance", h: "habits", s: "stars" };
+const showHelp = () => showModal("键盘快捷键", ...SHORTCUTS.map(([k, t]) => h("div", { class: "krow" }, h("span", {}, t), h("kbd", {}, k))));
+
+// ---------- 导航与跨页面跳转 ----------
+const TABS = [["overview", "概览", () => ic("home")], ["projects", "项目", () => ic("project")], ["tasks", "任务", () => stIcon("todo")],
+  ["notes", "笔记", () => ic("note")], ["contacts", "联系人", () => ic("people")], ["finance", "收支", () => ic("finance")], ["habits", "习惯", () => ic("check")], ["stars", "星标", () => ic("star")]];
+const tabCount = k => D ? { projects: D.counts.projects, tasks: D.counts.open_tasks, notes: D.counts.notes, contacts: D.counts.contacts, habits: D.counts.habits, stars: getStars().length }[k] : undefined;
+const normKey = k => ({ dashboard: "overview", gantt: "tasks" })[k] || k;
+let current = "overview";
+function navigate(k) { current = k; closePop(); if (location.hash.slice(1) !== k) location.hash = k; return refresh(); }
+const toTasks = patch => { FLAG.tasks = { ...(FLAG.tasks || {}), ...patch }; return navigate("tasks"); };
+const openTask = id => toTasks({ task: id, edit: false, ...(current === "tasks" ? {} : { sub: "list" }) });
+const openProject = (name, sub = "list") => toTasks({ project: name, status: "", search: "", pri: "", task: null, sub });
+const OPEN = {};  // 笔记/联系人/收支/习惯页「新建」表单的展开状态
+const create = (kind, tab) => { OPEN[kind] = true; FLAG.focus = ".newform input"; return navigate(tab); };
+const NEW = {
+  task: () => { FLAG.focus = "#ntitle"; return toTasks({ newOpen: true }); },
+  project: () => { FLAG.newProject = true; FLAG.focus = "#pname"; return navigate("projects"); },
+  note: () => create("note", "notes"),
+  contact: () => create("contact", "contacts"),
+  finance: () => create("finance", "finance"),
+  habit: () => create("habit", "habits"),
+};
+async function exportGantt(flt = {}) {  // 按筛选条件导出甘特图；失败时给出服务端的错误提示
+  try {
+    const r = await fetch("/api/gantt/export" + qs(flt));
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+    const name = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "")?.[1] || "gantt.xlsx";
+    const url = URL.createObjectURL(await r.blob());
+    const a = h("a", { href: url, download: name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    toast("已导出 " + name);
+  } catch (e) { toast(e.message, true); }
+}
+
+// ---------- Git 同步（自动同步仅在页面打开时运行） ----------
+const GIT_EVERY = [0, 5, 15, 30, 60];
+const getGitEvery = () => { try { const v = Number(localStorage.getItem("erp.gitEvery")); return GIT_EVERY.includes(v) ? v : 0; } catch (e) { return 0; } };
+let gitTimer = 0;
+async function runGit(action, auto) {
+  try {
+    const r = await api("POST", "/git/sync", { action });
+    const text = `提交 ${r.committed} 个文件，拉取 ${r.pulled} 个提交，推送 ${r.pushed} 个提交`;
+    if (!auto || r.committed || r.pulled || r.pushed) toast(text);
+    return text;
+  } catch (e) {
+    const text = (auto ? "自动同步失败：" : "") + e.message;
+    toast(text, true);
+    return text;
+  }
+}
+function scheduleGit() {
+  clearInterval(gitTimer);
+  if (getGitEvery()) gitTimer = setInterval(() => runGit("sync", true), getGitEvery() * 60000);
+}
+function showGit() {
+  const info = h("pre", { id: "gitInfo" }, "读取中…"), result = h("pre", { id: "gitResult" });
+  const load = async () => {
+    try {
+      const s = await api("GET", "/git");
+      info.textContent = [`提交范围：${s.path}`, `本地分支：${s.branch || "分离 HEAD"}`, `远端：${s.remote || "未配置"}`,
+        s.sync_branch ? `拉取：${s.sync_branch} → ${s.branch}\n上传：${s.branch} → ${s.sync_branch}` : "拉取和上传不可用",
+        s.ahead == null ? "" : `领先 ${s.ahead} / 落后 ${s.behind}（以上次拉取为准）`,
+        s.changes.length ? `未提交改动 ${s.changes.length} 项：\n${s.changes.slice(0, 20).join("\n")}` : "没有未提交的改动"].filter(Boolean).join("\n");
+    } catch (e) { info.textContent = e.message; }
+  };
+  const buttons = [["pull", "拉取"], ["push", "上传"], ["sync", "同步（拉取 + 上传）"]].map(([action, text]) => btn(text, async () => {
+    buttons.forEach(b => b.disabled = true);
+    result.textContent = "执行中…";
+    result.textContent = await runGit(action, false);
+    buttons.forEach(b => b.disabled = false);
+    load();
+  }, action === "sync" ? "" : "sec"));
+  const every = h("select", { id: "gitEvery", onchange: () => {
+    try { localStorage.setItem("erp.gitEvery", every.value); } catch (e) { return toast("无法保存设置", true); }
+    scheduleGit();
+  } }, GIT_EVERY.map(m => h("option", { value: m }, m ? `每 ${m} 分钟` : "关闭")));
+  every.value = getGitEvery();
+  showModal("Git 同步", info, h("div", { class: "row", style: "margin-top:12px" }, buttons), result,
+    field("自动同步（页面打开时生效）", every));
+  load();
+}
+scheduleGit();
+
+// ---------- 全局顶栏（一级菜单）：菜单、搜索、新建、通知、账户 ----------
+function openDrawer() {
+  const close = () => { dr.classList.remove("open"); scrim.remove(); setTimeout(() => dr.remove(), 200); };
+  const scrim = h("div", { class: "scrim", onclick: close });
+  const go = k => () => { close(); navigate(k); };
+  const dr = h("div", { class: "drawer" },
+    h("div", { class: "dh" }, h("span", {}, "个人 ERP"), h("button", { class: "ib", type: "button", onclick: close, "aria-label": "关闭" }, ic("x"))),
+    TABS.map(([k, t, icon]) => { const n = tabCount(k);
+      return h("div", { class: "mi", onclick: go(k) }, icon(), h("span", { class: "mt", style: k === current ? "font-weight:600" : "" }, t), n != null ? h("span", { class: "cnt" }, n) : null); }),
+    h("hr"),
+    h("div", { class: "mi", onclick: () => { close(); showHelp(); } }, ic("keyboard"), h("span", { class: "mt" }, "键盘快捷键"), h("kbd", {}, "?")));
+  document.body.append(scrim, dr);
+  void dr.offsetWidth;  // 强制回流，保证滑入动画生效
+  dr.classList.add("open");
+}
+const gs = $("#gsearch");
+let sTimer = 0, sSeq = 0;
+async function runSearch() {
+  const kw = gs.value.trim(), seq = ++sSeq;
+  if (!kw) return closePop();
+  let r; try { r = await api("GET", "/search" + qs({ q: kw })); } catch (e) { return; }
+  if (seq !== sSeq) return;
+  const clear = fn => () => { gs.value = ""; gs.blur(); fn(); };
+  const items = [];
+  const grp = (title, list, mk) => { if (list.length) items.push({ h: title }, ...list.map(mk)); };
+  grp("任务", r.tasks, t => ({ ico: stIcon(t.status), text: `#${t.id} ${t.title}`, small: t.project || "", fn: clear(() => openTask(t.id)) }));
+  grp("项目", r.projects, p => ({ icon: "project", text: p.name, fn: clear(() => openProject(p.name)) }));
+  grp("笔记", r.notes, n => ({ icon: "note", text: n.title, fn: clear(() => { views.notes.state = { search: n.title, tag: "" }; navigate("notes"); }) }));
+  grp("联系人", r.contacts, c => ({ icon: "people", text: c.name, fn: clear(() => { views.contacts.state = { search: c.name }; navigate("contacts"); }) }));
+  const total = items.filter(i => !i.h).length;
+  openPop(gs, [total ? menuItems(items) : h("div", { class: "none" }, `没有找到与「${kw}」相关的内容`), h("hr"),
+    menuItems([{ icon: "search", text: `在任务中搜索「${kw}」`, fn: clear(() => toTasks({ search: kw, project: "", status: "", pri: "", task: null, sub: "list" })) }])],
+    { align: "left", width: Math.max(gs.offsetWidth, 340) });
+}
+gs.addEventListener("input", () => { clearTimeout(sTimer); sTimer = setTimeout(runSearch, 180); });
+gs.addEventListener("focus", () => { if (gs.value.trim()) runSearch(); });
+gs.addEventListener("keydown", e => {
+  if (e.key === "Escape") { gs.blur(); closePop(); }
+  else if (e.key === "Enter") { const first = popEl && popEl.querySelector(".mi"); if (first) first.click(); }
+});
+function togglePop(btnEl, build, opts) { if (popAnchor === btnEl) closePop(); else openPop(btnEl, build(), opts); }
+$("#bMenu").addEventListener("click", openDrawer);
+$("#logo").addEventListener("click", () => navigate("overview"));
+$("#bPlus").addEventListener("click", e => togglePop(e.currentTarget, () => menuItems([{ h: "新建" },
+  { ico: stIcon("todo"), text: "新建任务", kbd: "c", fn: NEW.task }, { icon: "project", text: "新建项目", fn: NEW.project }, { icon: "note", text: "新建笔记", fn: NEW.note },
+  { icon: "people", text: "添加联系人", fn: NEW.contact }, { icon: "finance", text: "记一笔账", fn: NEW.finance }, { icon: "check", text: "新建习惯", fn: NEW.habit }])));
+$("#bBell").addEventListener("click", e => togglePop(e.currentTarget, () => {
+  if (!D) return h("div", { class: "none" }, "无法加载通知");
+  const items = [], tk = (title, list) => { if (list.length) items.push({ h: `${title}（${list.length}）` }, ...list.map(t => ({ ico: stIcon(t.status), text: `#${t.id} ${t.title}`, small: t.due_date, fn: () => openTask(t.id) }))); };
+  tk("逾期任务", D.overdue); tk("今日截止", D.today);
+  if (D.birthdays.length) items.push({ h: `近期生日（${D.birthdays.length}）` }, ...D.birthdays.map(b => ({ icon: "people", text: `${b.name} 的生日`, small: b.days === 0 ? "今天" : `${b.days} 天后`, fn: () => navigate("contacts") })));
+  return items.length ? menuItems(items) : h("div", { class: "none" }, "没有新通知，一切就绪。");
+}, { width: 360 }));
+$("#bAv").addEventListener("click", e => togglePop(e.currentTarget, () => menuItems([{ h: profile().name },
+  { icon: "home", text: "你的概览", kbd: "g o", fn: () => navigate("overview") }, { icon: "project", text: "你的项目", kbd: "g p", fn: () => navigate("projects") },
+  { ico: stIcon("todo"), text: "你的任务", kbd: "g t", fn: () => navigate("tasks") }, { icon: "star", text: "你的星标", kbd: "g s", fn: () => navigate("stars") }, { sep: true }, { h: "外观" },
+  ...[["auto", "自动（跟随系统）"], ["light", "浅色"], ["dark", "深色"]].map(([k, t]) => ({ check: getTheme() === k, text: t, fn: () => setTheme(k) })), { sep: true },
+  { icon: "gear", text: "编辑个人资料", fn: () => { FLAG.editProfile = true; navigate("overview"); } },
+  { icon: "roadmap", text: "甘特图功能开关 / 布局", fn: () => toTasks({ sub: "roadmap", optsOpen: true }) },
+  { icon: "download", text: "导出甘特图 Excel", fn: () => exportGantt({}) },
+  { icon: "sync", text: "Git 同步", fn: showGit }, { sep: true },
+  { icon: "keyboard", text: "键盘快捷键", kbd: "?", fn: showHelp }])));
+
+function paintTimer() {
+  const box = $("#timerbar"); box.replaceChildren();
+  if (!timer) return;
+  box.append(`计时中 #${timer.task_id} ${timer.title}  `, h("b", { id: "elapsed" }, dur((Date.now() - parseTs(timer.started_at)) / 1000)),
+    btn("停止", () => act(() => api("POST", "/timer/stop", {}), "已停止计时"), "danger"));
+}
+setInterval(() => { const e = $("#elapsed"); if (timer && e) e.textContent = dur((Date.now() - parseTs(timer.started_at)) / 1000); }, 1000);
+
+// ---------- 二级菜单（个人主页标签）与左侧个人资料 ----------
+function paintShell() {
+  const p = profile(), tabLabel = TABS.find(t => t[0] === current)?.[1] || "";
+  $("#bMenu").replaceChildren(ic("menu"));
+  $("#logo").replaceChildren(sv("svg", { viewBox: "0 0 24 24", width: 28, height: 28 }, sv("circle", { cx: 12, cy: 12, r: 11, fill: "currentColor" }),
+    sv("path", { d: "M7 12.5l3.2 3.2L17 9", fill: "none", "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round", style: "stroke:var(--sub)" })), h("span", {}, "个人 ERP"));
+  const proj = current === "tasks" && views.tasks.state ? views.tasks.state.project : "";
+  $("#crumb").replaceChildren(...[h("b", {}, p.name), " / ", tabLabel, ...(proj ? [" / ", h("b", {}, proj)] : [])]);
+  $("#bPlus").replaceChildren(ic("plus"), ic("caret"));
+  const nb = D ? D.overdue.length + D.today.length + D.birthdays.length : 0;
+  $("#bBell").replaceChildren(ic("bell"), ...(nb ? [h("span", { class: "badge" }, nb > 99 ? "99+" : nb)] : []));
+  paintAvatar($("#bAv"), p);
+  $("#tabs").replaceChildren(...TABS.map(([k, t, icon]) => { const n = tabCount(k);
+    return h("button", { class: "tab" + (k === current ? " on" : ""), onclick: () => navigate(k) }, h("span", {}, icon(), t, n != null ? h("span", { class: "cnt" }, n) : null)); }));
+  const onTab = $("#tabs .tab.on");  // 窄屏时让当前标签保持可见
+  if (onTab) $("#tabs").scrollLeft = onTab.offsetLeft - 24;
+  $("#wrap").classList.toggle("nosb", current === "tasks");
+  paintSide(p);
+  paintTimer();
+}
+function paintSide(p) {
+  const c = D ? D.counts : { open_tasks: 0, done_tasks: 0, projects: 0, notes: 0, contacts: 0, habits: 0 };
+  const side = $("#side"); side.replaceChildren();
+  const stat = (icon, tab, n, text) => h("div", { class: "sbl", onclick: () => navigate(tab) }, icon, h("span", {}, h("b", {}, n), " " + text));
+  if (FLAG.editProfile) {
+    const n = h("input", { value: p.name, required: true, maxlength: 20 }), b = h("textarea", { placeholder: "个人简介（可选）", maxlength: 120 }); b.value = p.bio;
+    let avatar = p.avatar;  // 仅预览，点「保存」后才写入
+    const preview = h("div", { class: "avatar" });
+    const paint = () => { paintAvatar(preview, { name: n.value.trim() || p.name, avatar }); remove.hidden = !avatar; };
+    const file = h("input", { type: "file", id: "avatarFile", accept: "image/png,image/jpeg,image/gif,image/webp", hidden: true, onchange: async () => {
+      const f = file.files[0]; file.value = "";
+      if (!f) return;
+      try { avatar = await readAvatar(f); paint(); } catch (e) { toast(e.message, true); }
+    } });
+    const remove = btn("移除头像", () => { avatar = ""; paint(); }, "danger");
+    paint();
+    side.append(preview, file, btn("更换头像", () => file.click()), remove,
+      h("form", { style: "margin-top:16px", onsubmit: e => {
+        e.preventDefault();
+        if (!saveProfile({ name: n.value.trim() || "我的主页", bio: b.value.trim(), avatar })) return toast("保存失败：浏览器本地存储不可用或已满", true);
+        FLAG.editProfile = false; refresh();
+      } },
+        field("名称", n), h("div", { style: "height:8px" }), field("简介", b),
+        h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn" }, "保存"), btn("取消", () => { FLAG.editProfile = false; refresh(); }))));
+  } else {
+    side.append(paintAvatar(h("div", { class: "avatar" }), p),
+      h("div", { class: "pname" }, p.name), p.bio ? h("div", { class: "pdesc" }, p.bio) : h("div", { class: "pbio" }, "个人 ERP"),
+      h("button", { class: "btn sec", type: "button", onclick: () => { FLAG.editProfile = true; refresh(); } }, "编辑个人资料"));
+  }
+  side.append(h("div", { style: "margin-top:8px" },
+    stat(stIcon("todo"), "tasks", c.open_tasks, `个未完成任务 · ${c.done_tasks} 已完成`), stat(ic("project"), "projects", c.projects, "个项目"),
+    stat(ic("note"), "notes", c.notes, "条笔记"), stat(ic("people"), "contacts", c.contacts, "位联系人"), stat(ic("check"), "habits", c.habits, "个习惯")));
+  if (D && D.birthdays.length) side.append(h("h3", {}, "近期生日"), ...D.birthdays.map(b => h("div", { class: "sbl", onclick: () => navigate("contacts") }, ic("people"), `${b.name} · ${b.days === 0 ? "今天" : b.days + " 天后"}`)));
+  const hs = D ? D.habits.filter(x => x.streak > 0) : [];
+  if (hs.length) side.append(h("h3", {}, "习惯连击"), ...hs.map(x => h("div", { class: "sbl", onclick: () => navigate("habits") }, ic("check"), h("span", {}, x.name + " · ", h("b", {}, x.streak), " 天"))));
+}
+
+// ---------- 任务行（GitHub Issues 风格）；all 用于计算子任务进度 ----------
+function issueRow(t, all = []) {
+  const kids = all.filter(x => x.parent_id === t.id), kd = kids.filter(x => x.status === "done").length;
+  return h("div", { class: "irow", onclick: () => openTask(t.id) }, stIcon(t.status),
+    h("div", { class: "imain" },
+      h("span", { class: "ititle" }, t.title), " ",
+      t.project ? lbl(t.project) : null, t.priority === 1 ? [" ", lbl("高优先级", 0)] : t.priority === 3 ? [" ", lbl("低优先级", 210)] : null, t.overdue ? [" ", lbl("逾期", 0)] : null,
+      h("div", { class: "imeta" }, `#${t.id} 创建于 ${rel(t.created_at)}`, t.due_date ? ` · 截止 ${t.due_date}` : "", t.parent_id ? ` · 属于 #${t.parent_id} ${t.parent_title}` : "")),
+    kids.length ? h("div", { class: "iside", title: "子任务进度" }, h("div", { class: "bar" }, h("i", { style: `width:${kd * 100 / kids.length}%` })), `${kd}/${kids.length}`) : null);
+}
+
+// ---------- 视图 ----------
+const views = {};
+
+// 活动图：最近 53 周，每列一周（周日在上），颜色深浅表示当天活动次数
+function heatmap(days) {
+  const DAY = 86400000, u = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); };
+  const end = u(todayStr()), start = end - (52 * 7 + new Date(end).getUTCDay()) * DAY, startKey = new Date(start).toISOString().slice(0, 10);
+  const lv = n => n <= 0 ? 0 : n <= 2 ? 1 : n <= 5 ? 2 : n <= 9 ? 3 : 4;
+  const cells = [], months = [];
+  let lastM = -1, lastCol = -9, total = 0;
+  for (let i = 0; i < 53 * 7; i++) {
+    const t = start + i * DAY, col = Math.floor(i / 7);
+    if (t > end) { cells.push(h("div", { class: "hc blank" })); continue; }
+    const key = new Date(t).toISOString().slice(0, 10), n = days[key] || 0;
+    if (i % 7 === 0) {
+      const mo = new Date(t).getUTCMonth();
+      if (mo !== lastM && col - lastCol >= 3) { months.push(h("span", { style: `left:${col * 13}px` }, `${mo + 1}月`)); lastCol = col; }
+      lastM = mo;
+    }
+    total += n;
+    cells.push(h("div", { class: "hc lv" + lv(n), title: `${key}：${n} 次活动` }));
+  }
+  const el = h("div", { class: "heat" }, h("div", { class: "hmonths" }, months),
+    h("div", { class: "hbody" }, h("div", { class: "hdays" }, ["", "一", "", "三", "", "五", ""].map(x => h("div", {}, x))), h("div", { class: "hgrid" }, cells)),
+    h("div", { class: "hleg" }, "少", [0, 1, 2, 3, 4].map(i => h("div", { class: "hc lv" + i })), "多"));
+  return { el, total, startKey };
+}
+const EVICON = { task_new: () => stIcon("todo", 14), task_done: () => stIcon("done", 14), note: () => ic("note", 14), habit: () => ic("check", 14), finance: () => ic("finance", 14), time: () => ic("clock", 14) };
+function evOpen(e) {
+  if (e.kind === "note") navigate("notes"); else if (e.kind === "habit") navigate("habits"); else if (e.kind === "finance") navigate("finance"); else openTask(e.ref);
+}
+function timeline(events) {
+  if (!events.length) return h("div", { class: "empty" }, "暂无动态：创建任务、写笔记或习惯打卡后，这里会出现你的活动。");
+  const groups = new Map();
+  for (const e of events) { const k = e.time.slice(0, 7); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+  return [...groups].map(([k, list]) => h("div", {}, h("div", { class: "evm" }, `${k.slice(0, 4)}年${Number(k.slice(5))}月`),
+    list.map(e => h("div", { class: "ev" }, h("span", { class: "evi" }, EVICON[e.kind]()), h("div", { class: "evt", onclick: () => evOpen(e) }, e.text), h("span", { class: "evd" }, e.time.slice(5, 10))))));
+}
+
+views.overview = async (root) => {
+  const [projects, ay, allTasks] = await Promise.all([api("GET", "/projects"), api("GET", "/activity?days=371"), api("GET", "/tasks?all=1")]);
+  const d = D, f = d.finance;
+  const seen = new Set(), focus = [...d.overdue, ...d.today, ...d.doing].filter(t => !seen.has(t.id) && seen.add(t.id));
+  const stars = getStars();
+  const pins = [...projects].sort((a, b) => stars.includes(b.name) - stars.includes(a.name) || (b.total - b.done) - (a.total - a.done) || b.id - a.id).slice(0, 6);
+  const pin = p => h("div", { class: "pin", onclick: () => openProject(p.name) }, h("div", { class: "pn" }, ic("project"), p.name),
+    h("div", { class: "pd" }, p.description || "（暂无描述）"),
+    h("div", { class: "pf" }, h("div", { class: "bar" }, h("i", { style: `width:${p.total ? p.done * 100 / p.total : 0}%` })), `${p.done}/${p.total}`));
+  const hm = heatmap(ay.days);
+  root.append(
+    h("div", {}, h("div", { class: "sect" }, "置顶项目", h("a", { onclick: () => navigate("projects") }, "全部项目 →")),
+      pins.length ? h("div", { class: "pins" }, pins.map(pin))
+        : h("div", { class: "card empty" }, "还没有项目。", h("button", { class: "btn sm", style: "margin-left:8px", onclick: NEW.project }, "新建项目"))),
+    h("div", { class: "card" }, h("h2", {}, "今日关注"),
+      focus.length ? h("div", { class: "ibox" }, focus.map(t => issueRow(t, allTasks))) : h("div", { class: "empty" }, "没有逾期、今日截止或进行中的任务。")),
+    h("div", { class: "card" }, h("h2", {}, `近一年共 ${hm.total} 次活动`), hm.el),
+    h("div", { class: "grid" },
+      h("div", { class: "card" }, h("h2", {}, "习惯打卡"),
+        table(["习惯", "今日", "连续(天)", ""], d.habits.map(x => [x.name, x.checked_today ? "已打卡" : "未打卡", x.streak,
+          actions(x.checked_today ? null : btn("打卡", () => act(() => api("POST", "/habits/check", { name: x.name }), "打卡成功")))]), "（无）")),
+      h("div", { class: "card" }, h("h2", {}, "本月收支 " + f.month),
+        h("div", { class: "stats" },
+          h("div", { class: "stat" }, h("b", { class: "pos" }, money(f.income)), h("span", {}, "收入")),
+          h("div", { class: "stat" }, h("b", { class: "neg" }, money(f.expense)), h("span", {}, "支出")),
+          h("div", { class: "stat" }, h("b", { class: f.balance < 0 ? "neg" : "pos" }, money(f.balance)), h("span", {}, "结余")))),
+      h("div", { class: "card" }, h("h2", {}, "近 7 天工时"),
+        table(["任务", "用时"], d.report.map(r => [`#${r.id} ${r.title}`, dur(r.seconds)]), "（无）"))),
+    h("div", { class: "card" }, h("h2", {}, "近期动态"), timeline(ay.events.slice(0, 30))));
+};
+
+const PS = { q: "", sort: "recent", newOpen: false };
+views.projects = async (root) => {
+  const st = PS;
+  if (FLAG.newProject) { st.newOpen = true; FLAG.newProject = false; }
+  const list = await api("GET", "/projects");
+  const SORT = { recent: (a, b) => b.id - a.id, name: (a, b) => a.name.localeCompare(b.name, "zh"), open: (a, b) => (b.total - b.done) - (a.total - a.done) };
+  const q = st.q.toLowerCase();
+  const shown = list.filter(p => !q || (p.name + " " + p.description).toLowerCase().includes(q)).sort(SORT[st.sort]);
+  const iq = h("input", { placeholder: "查找项目…", value: st.q, onchange: () => { st.q = iq.value; refresh(); } });
+  const isort = h("select", { onchange: () => { st.sort = isort.value; refresh(); } },
+    [["recent", "排序：最新创建"], ["name", "排序：名称"], ["open", "排序：未完成最多"]].map(([v, t]) => h("option", { value: v }, t)));
+  isort.value = st.sort;
+  const pname = h("input", { id: "pname", required: true, placeholder: "项目名称", size: 28 }), pdesc = h("input", { placeholder: "描述（可选）", size: 40 });
+  const newCard = st.newOpen ? h("div", { class: "card" }, h("h2", {}, "新建项目"),
+    h("form", { class: "row", onsubmit: e => { e.preventDefault();
+      act(async () => { await api("POST", "/projects", { name: pname.value, description: pdesc.value }); st.newOpen = false; }, "项目已创建"); } },
+      field("名称", pname), field("描述", pdesc), h("button", { class: "btn" }, "创建项目"), btn("取消", () => { st.newOpen = false; refresh(); }))) : null;
+  root.append(...[newCard, h("div", { class: "rfilter" }, iq, isort, h("button", { class: "btn", type: "button", onclick: NEW.project }, "新建项目")),
+    ...(shown.length ? shown.map(projectRow)
+      : [blank("project", "没有符合条件的项目", st.q ? "尝试调整搜索关键字。" : "点击「新建项目」开始。")])].filter(Boolean));
+};
+
+// ---------- 仓库式项目行与星标 ----------
+function starBtn(name) {
+  const on = getStars().includes(name);
+  return h("button", { class: "btn sm sec star" + (on ? " on" : ""), type: "button", "aria-pressed": String(on),
+    onclick: () => { saveStars(on ? getStars().filter(x => x !== name) : [...getStars(), name]); refresh(); } }, ic("star", 14), on ? " 已加星" : " 加星");
+}
+function projectRow(p) {
+  const status = !p.total ? lbl("空项目", 210) : p.done === p.total ? lbl("已完成", 140) : lbl("进行中", 40);
+  const remove = async () => { await api("DELETE", "/projects?name=" + encodeURIComponent(p.name), undefined); saveStars(getStars().filter(x => x !== p.name)); };
+  return h("div", { class: "rrow" },
+    h("div", { style: "min-width:0" }, h("span", { class: "rname", onclick: () => openProject(p.name) }, ic("project"), p.name), " ", status,
+      h("div", { class: "pd" }, p.description || "（暂无描述）"), h("div", { class: "imeta" }, `${p.total - p.done} 个未完成 · ${p.done} 个已完成`)),
+    h("div", { class: "rside" }, starBtn(p.name), h("div", { class: "bar" }, h("i", { style: `width:${p.total ? p.done * 100 / p.total : 0}%` })),
+      actions(btn("任务", () => openProject(p.name)), btn("甘特图", () => openProject(p.name, "roadmap")),
+        btn("删除", confirmDo(`删除项目「${p.name}」？任务将保留。`, () => act(remove, "已删除")), "danger"))));
+}
+
+views.stars = async (root) => {
+  const all = await api("GET", "/projects");
+  const names = getStars().filter(n => all.some(p => p.name === n));  // 清理已删除（如经命令行）的项目
+  saveStars(names);
+  const list = all.filter(p => names.includes(p.name));
+  root.append(h("div", {}, h("div", { class: "sect" }, "已加星的项目", h("a", { onclick: () => navigate("projects") }, "全部项目 →")),
+    list.length ? list.map(projectRow) : blank("star", "还没有星标项目", "在「项目」页点击「加星」，星标项目会优先置顶到概览。")));
+};
+
+// ---------- 通用组件：可展开的新建表单、空状态 ----------
+function newForm(kind, title, submit, okMsg, ...fields) {
+  if (!OPEN[kind]) return null;
+  return h("div", { class: "card newform" }, h("h2", {}, title),
+    h("form", { class: "row", onsubmit: e => { e.preventDefault(); act(async () => { await submit(); OPEN[kind] = false; }, okMsg); } },
+      fields, h("button", { class: "btn" }, "保存"), btn("取消", () => { OPEN[kind] = false; refresh(); })));
+}
+const newBtn = (text, fn) => h("button", { class: "btn", type: "button", onclick: fn }, text);
+const blank = (icon, title, hint) => h("div", { class: "iempty" }, ic(icon, 24), h("b", {}, title), h("div", {}, hint));
+// 筛选下拉：值写回 state[key] 后重新渲染
+function stSelect(st, key, opts) {
+  const s = h("select", { onchange: () => { st[key] = s.value; refresh(); } }, opts.map(([v, t]) => h("option", { value: v }, t)));
+  s.value = st[key] || opts[0][0];
+  return s;
+}
+// 搜索框：回车或失焦后生效
+function stSearch(st, key, placeholder) {
+  const i = h("input", { type: "search", placeholder, value: st[key] || "", onchange: () => { st[key] = i.value.trim(); refresh(); } });
+  return i;
+}
+
+// ---------- 笔记（Gist 风格） ----------
+views.notes = async (root) => {
+  const st = views.notes.state ||= { search: "", tag: "" };
+  const [notes, every] = await Promise.all([api("GET", "/notes" + qs({ search: st.search, tag: st.tag })), api("GET", "/notes")]);
+  const tagsOf = n => n.tags.split(",").map(t => t.trim()).filter(Boolean);
+  const allTags = [...new Set(every.flatMap(tagsOf))].sort();
+  if (st.tag && !allTags.includes(st.tag)) allTags.push(st.tag);
+  const title = h("input", { required: true, placeholder: "标题", size: 30 });
+  const tags = h("input", { placeholder: "逗号分隔", size: 24 });
+  const content = h("textarea", { placeholder: "内容" });
+  root.append(h("div", {},
+    newForm("note", "新建笔记", () => api("POST", "/notes", { title: title.value, tags: tags.value, content: content.value }), "笔记已保存",
+      field("标题", title), field("标签", tags), h("label", { class: "wide" }, "内容", content)),
+    h("div", { class: "rfilter", style: "margin-bottom:16px" }, stSearch(st, "search", "查找笔记…"),
+      stSelect(st, "tag", [["", "标签：全部"], ...allTags.map(t => [t, t])]), newBtn("新建笔记", NEW.note)),
+    notes.length ? notes.map(n => h("div", { class: "cbox" },
+      h("div", { class: "ch" }, h("span", {}, ic("note"), " ", h("b", {}, n.title), " ", tagsOf(n).map(t => [lbl(t), " "]), `创建于 ${rel(n.created_at)}`),
+        btn("删除", confirmDo("确定删除该笔记？", () => act(() => api("DELETE", "/notes/" + n.id, undefined), "已删除")), "danger")),
+      n.content ? h("div", { class: "cb" }, h("pre", {}, n.content)) : null))
+      : blank("note", "没有符合条件的笔记", st.search || st.tag ? "尝试调整搜索关键字或标签。" : "点击「新建笔记」开始。")));
+};
+
+// ---------- 联系人（Followers 风格） ----------
+views.contacts = async (root) => {
+  const st = views.contacts.state ||= { search: "", tab: "all" };
+  const [list, bd] = await Promise.all([api("GET", "/contacts" + qs({ search: st.search })), api("GET", "/birthdays?days=30")]);
+  const days = new Map(bd.map(b => [b.name + "|" + b.birthday, b.days]));
+  const left = c => days.get(c.name + "|" + c.birthday);
+  const soon = list.filter(c => left(c) !== undefined).sort((a, b) => left(a) - left(b));
+  const bdTab = st.tab === "birthday", shown = bdTab ? soon : list;
+  const f = {}; for (const k of ["name", "phone", "email", "note"]) f[k] = h("input", {});
+  f.name.required = true;
+  f.birthday = h("input", { placeholder: "YYYY-MM-DD 或 MM-DD", size: 18 });
+  const vtab = (on, tab, icon, text, n) => h("button", { class: "vtab" + (on ? " on" : ""), type: "button", onclick: () => { st.tab = tab; refresh(); } },
+    ic(icon), text, h("span", { class: "cnt" }, n));
+  root.append(h("div", {},
+    h("div", { class: "vtabs" }, vtab(!bdTab, "all", "people", "全部联系人", list.length), vtab(bdTab, "birthday", "clock", "30 天内生日", soon.length)),
+    newForm("contact", "添加联系人", () => api("POST", "/contacts", Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.value]))), "联系人已添加",
+      field("姓名", f.name), field("电话", f.phone), field("邮箱", f.email), field("生日", f.birthday), field("备注", f.note)),
+    h("div", { class: "rfilter" }, stSearch(st, "search", "查找联系人（姓名/电话/邮箱/备注）…"), newBtn("添加联系人", NEW.contact)),
+    shown.length ? shown.map(c => h("div", { class: "urow" },
+      h("div", { class: "uav", style: `background:hsl(${hueOf(c.name)} 50% 42%)` }, [...c.name][0]),
+      h("div", { class: "imain" }, h("b", {}, c.name), left(c) !== undefined ? lbl(left(c) === 0 ? "今天生日" : `${left(c)} 天后生日`, 320) : null,
+        h("div", { class: "imeta" }, [c.phone, c.email, c.birthday ? `生日 ${c.birthday}` : ""].filter(Boolean).join(" · ") || "（无联系方式）"),
+        c.note ? h("div", {}, c.note) : null),
+      btn("删除", confirmDo("确定删除该联系人？", () => act(() => api("DELETE", "/contacts/" + c.id, undefined), "已删除")), "danger")))
+      : blank("people", "没有符合条件的联系人", bdTab ? "30 天内没有人过生日。" : "点击「添加联系人」开始。")));
+};
+
+// ---------- 收支（汇总 + 分类占比条 + Issues 风格明细） ----------
+views.finance = async (root) => {
+  const st = views.finance.state ||= { month: todayStr().slice(0, 7), kind: "", cat: "" };
+  const [list, s] = await Promise.all([api("GET", "/finance" + qs({ month: st.month })), api("GET", "/finance/summary" + qs({ month: st.month }))]);
+  const kind = h("select", {}, h("option", { value: "expense" }, "支出"), h("option", { value: "income" }, "收入"));
+  const amount = h("input", { type: "number", step: "0.01", min: "0.01", required: true, size: 10 });
+  const cat = h("input", { placeholder: "分类", size: 10 });
+  const note = h("input", { placeholder: "备注" });
+  const date = h("input", { type: "date", value: todayStr() });
+  const month = h("input", { type: "month", value: st.month, "aria-label": "月份", onchange: () => { if (month.value) { st.month = month.value; st.cat = ""; refresh(); } } });
+  const cats = [...new Set(list.map(t => t.category))];
+  if (st.cat && !cats.includes(st.cat)) st.cat = "";
+  const inCat = list.filter(t => !st.cat || t.category === st.cat);
+  const shown = inCat.filter(t => !st.kind || t.kind === st.kind);
+  const pct = v => (v * 100 / s.expense).toFixed(1);
+  const itab = (value, text) => h("button", { class: "itab" + (st.kind === value ? " on" : ""), type: "button", onclick: () => { st.kind = value; refresh(); } },
+    `${inCat.filter(t => !value || t.kind === value).length} ${text}`);
+  const stat = (cls, v, text) => h("div", { class: "stat" }, h("b", { class: cls }, money(v)), h("span", {}, text));
+  root.append(h("div", {},
+    newForm("finance", "记一笔", () => api("POST", "/finance", { kind: kind.value, amount: amount.value, category: cat.value, note: note.value, date: date.value }), "已记账",
+      field("类型", kind), field("金额(元)", amount), field("分类", cat), field("日期", date), field("备注", note)),
+    h("div", { class: "rfilter", style: "margin-bottom:16px" }, month, stSelect(st, "cat", [["", "分类：全部"], ...cats.map(c => [c, c])]),
+      h("span", { style: "flex:1" }), newBtn("记一笔", NEW.finance)),
+    h("div", { class: "stats", style: "margin-bottom:16px" }, stat("pos", s.income, "收入"), stat("neg", s.expense, "支出"), stat(s.balance < 0 ? "neg" : "pos", s.balance, "结余")),
+    s.by_category.length ? [h("div", { class: "lang" }, s.by_category.map(([c, v]) => h("i", { style: `--hue:${hueOf(c)};width:${pct(v)}%`, title: `${c} ${pct(v)}%` }))),
+      h("div", { class: "langs" }, s.by_category.map(([c, v]) => h("a", { class: st.cat === c ? "on" : "", onclick: () => { st.cat = st.cat === c ? "" : c; refresh(); } },
+        h("i", { style: `--hue:${hueOf(c)}` }), c, h("span", { class: "sub" }, `${money(v)} · ${pct(v)}%`))))] : null,
+    h("div", { class: "ibox" },
+      h("div", { class: "ihead" }, h("div", { class: "itabs" }, itab("", "全部"), itab("expense", "支出"), itab("income", "收入"))),
+      shown.length ? shown.map(t => h("div", { class: "irow", style: "cursor:default" }, ic("finance"),
+        h("div", { class: "imain" }, h("span", { class: "ititle" }, t.note || t.category), " ", t.note ? lbl(t.category) : null, h("div", { class: "imeta" }, `#${t.id} · ${t.date}`)),
+        h("div", { class: "iside" }, h("b", { class: t.kind === "income" ? "pos" : "neg" }, (t.kind === "income" ? "+" : "-") + money(t.cents)),
+          btn("删除", confirmDo("确定删除该账目？", () => act(() => api("DELETE", "/finance/" + t.id, undefined), "已删除")), "danger"))))
+        : blank("finance", "没有账目", "点击「记一笔」开始记录。"))));
+};
+
+// ---------- 习惯（仓库式列表） ----------
+views.habits = async (root) => {
+  const st = views.habits.state ||= { search: "", done: "" };
+  const list = await api("GET", "/habits");
+  const q = st.search.toLowerCase();
+  const shown = list.filter(x => (!q || x.name.toLowerCase().includes(q)) && (!st.done || String(x.checked_today) === st.done));
+  const name = h("input", { required: true, placeholder: "习惯名称" });
+  root.append(h("div", {},
+    newForm("habit", "新建习惯", () => api("POST", "/habits", { name: name.value }), "习惯已创建", field("名称", name)),
+    h("div", { class: "rfilter" }, stSearch(st, "search", "查找习惯…"),
+      stSelect(st, "done", [["", "今日：全部"], ["false", "未打卡"], ["true", "已打卡"]]), newBtn("新建习惯", NEW.habit)),
+    shown.length ? shown.map(x => h("div", { class: "rrow" },
+      h("div", { style: "min-width:0" }, h("span", { class: "rname", style: "cursor:default;text-decoration:none" }, ic("check"), x.name), " ",
+        x.checked_today ? lbl("今日已打卡", 140) : lbl("今日未打卡", 40), h("div", { class: "imeta" }, `连续 ${x.streak} 天 · 累计 ${x.total} 天`)),
+      actions(x.checked_today ? null : btn("打卡", () => act(() => api("POST", "/habits/check", { name: x.name }), "打卡成功")),
+        btn("删除", confirmDo(`删除习惯「${x.name}」及其记录？`, () => act(() => api("DELETE", "/habits?name=" + encodeURIComponent(x.name), undefined), "已删除")), "danger"))))
+      : blank("check", "没有符合条件的习惯", list.length ? "尝试调整筛选条件。" : "点击「新建习惯」开始。")));
+};
+
+// 任务 + 甘特图合并视图的功能开关与布局参数（本机浏览器 localStorage 持久化）
+const GOPT = { draw: true, linkList: true, unsched: true, group: true, links: true, labels: true, today: true, weekend: true, dw: 28, rh: 30, lw: 240 };
+const GRANGE = { dw: [10, 80], rh: [22, 48], lw: [120, 400] };
+function loadGanttOpts() {
+  let o = {};
+  try { o = JSON.parse(localStorage.getItem("erp.gantt.opts") || "{}") || {}; } catch (e) { /* 忽略损坏的存档 */ }
+  const out = { colors: {} };
+  for (const [id, color] of Object.entries(o.colors || {})) {
+    if (/^\d+$/.test(id) && typeof color === "string" && /^#[\da-f]{6}$/i.test(color)) out.colors[id] = color;
+  }
+  for (const [k, d] of Object.entries(GOPT)) {
+    const v = o[k];
+    out[k] = typeof d === "boolean" ? (typeof v === "boolean" ? v : d)
+      : (Number.isFinite(v) ? Math.min(GRANGE[k][1], Math.max(GRANGE[k][0], Math.round(v))) : d);
+  }
+  return out;
+}
+function saveGanttOpts(o) { try { localStorage.setItem("erp.gantt.opts", JSON.stringify(o)); } catch (e) { /* 隐私模式等：仅本次有效 */ } }
+
+views.tasks = async (root) => {
+  const st = views.tasks.state ||= { project: "", status: "", search: "", all: false, pri: "", sort: "due", edit: false, task: null, draw: false, from: null, sel: null, sub: "list", newOpen: false, parentPref: null, collapsed: new Set(), style: null, optsOpen: false, opts: loadGanttOpts() };
+  if (FLAG.tasks) { Object.assign(st, FLAG.tasks); FLAG.tasks = null; }
+  const O = st.opts, sub = st.sub, roadmap = sub === "roadmap";
+  if (!O.draw || !roadmap) { st.draw = false; st.from = null; st.sel = null; }
+  const flt = { project: st.project, status: st.status, search: st.search, all: st.all ? "1" : "" };
+  const [projects, g, allTasks] = await Promise.all([api("GET", "/projects"), api("GET", "/gantt" + qs(flt)), api("GET", "/tasks?all=1")]);
+  st.style ||= { ...g.link_defaults, shape: "curve" };
+  const DAY = 86400000, LW = O.lw, HEAD = 36, ROW = O.rh, dw = O.dw;
+  const u = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); };
+  const fmt = ms => new Date(ms).toISOString().slice(0, 10);
+
+  const setOpts = patch => { Object.assign(O, patch); saveGanttOpts(O); refresh(); };
+  const exportXlsx = () => exportGantt(flt);  // 按当前筛选条件导出
+  const fProj = h("select", { onchange: () => { st.project = fProj.value; refresh(); } }, h("option", { value: "" }, "全部项目"), projects.map(p => h("option", { value: p.name }, p.name)));
+  fProj.value = st.project;
+  const fStatus = h("select", { onchange: () => { st.status = fStatus.value; refresh(); } },
+    [["", "未完成"], ["todo", "待办"], ["doing", "进行中"], ["done", "已完成"]].map(([v, t]) => h("option", { value: v }, t)));
+  fStatus.value = st.status;
+  const fSearch = h("input", { placeholder: "搜索标题/描述", value: st.search, size: 14, onchange: () => { st.search = fSearch.value; refresh(); } });
+  const fAll = h("input", { type: "checkbox", onchange: () => { st.all = fAll.checked; refresh(); } }); fAll.checked = st.all;
+  const numSel = (key, opts) => {
+    const s = h("select", { onchange: () => setOpts({ [key]: Number(s.value) }) }, opts.map(([v, t]) => h("option", { value: v }, t)));
+    if (!opts.some(([v]) => v === O[key])) s.append(h("option", { value: O[key] }, String(O[key])));
+    s.value = String(O[key]); return s;
+  };
+  const FEATURES = [["draw", "连线绘图"], ["linkList", "关系列表"], ["unsched", `未排期(${g.unscheduled.length})`],
+    ["group", "项目分组"], ["links", "显示连线"], ["labels", "连线标注"], ["today", "今日线"], ["weekend", "周末高亮"]];
+  const chk = ([k, t]) => { const c = h("input", { type: "checkbox", onchange: () => setOpts({ [k]: c.checked }) }); c.checked = O[k]; return h("label", { class: "chk" }, c, t); };
+  const toolbar = h("div", {},
+    h("div", { class: "row" }, field("项目", fProj), field("状态", fStatus), field("关键字", fSearch), h("label", { class: "chk", style: "padding-bottom:7px" }, fAll, "含已完成"),
+      field("日宽", numSel("dw", [[16, "紧凑"], [28, "标准"], [44, "宽松"]])), field("行高", numSel("rh", [[24, "紧凑"], [30, "标准"], [38, "宽松"]])),
+      field("名称栏宽", numSel("lw", [[160, "窄"], [240, "标准"], [320, "宽"]])),
+      h("span", { class: "hint", style: "margin:0" }, "点击任务名/任务条选中任务；拖动条形移动排期，拖动右端调整截止；斜纹条为子任务汇总区间（不可拖动）")),
+    h("details", { class: "gopts", open: st.optsOpen, ontoggle: e => { st.optsOpen = e.target.open; } },
+      h("summary", {}, "功能开关 / 布局"),
+      h("div", { class: "row", style: "margin:8px 0 0" }, FEATURES.map(chk),
+        btn("精简视图", () => setOpts({ draw: false, linkList: false, unsched: false, labels: false })),
+        btn("全功能", () => setOpts({ draw: true, linkList: true, unsched: true, links: true, labels: true })),
+        btn("恢复默认", () => setOpts({ ...GOPT })))));
+
+  // 新建任务：默认今天开始、7 天后截止，并沿用当前筛选的项目
+  const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const nTitle = h("input", { required: true, placeholder: "任务标题", size: 26, id: "ntitle" });
+  const nProj = h("select", {}, h("option", { value: "" }, "（无项目）"), projects.map(p => h("option", { value: p.name }, p.name)));
+  nProj.value = st.project;
+  const nPri = h("select", {}, [1, 2, 3].map(i => h("option", { value: i }, PRI[i])));
+  nPri.value = "2";
+  const nParent = h("select", { onchange: () => { const p = allTasks.find(t => String(t.id) === nParent.value); if (p) nProj.value = p.project || ""; } },
+    h("option", { value: "" }, "（无父任务）"), allTasks.map(t => h("option", { value: t.id }, `#${t.id} ${t.title}`)));
+  const nStart = h("input", { type: "date", value: todayStr() });
+  const nDue = h("input", { type: "date", value: addDays(7) });
+  const nDesc = h("input", { placeholder: "描述（可选）", size: 18 });
+  const createForm = h("form", { class: "row", onsubmit: e => { e.preventDefault();
+      act(async () => {
+        await api("POST", "/tasks", { title: nTitle.value, project: nProj.value, priority: Number(nPri.value), start: nStart.value, due: nDue.value,
+          description: nDesc.value, parent: nParent.value ? Number(nParent.value) : null });
+        st.newOpen = false;
+      }, "任务已创建"); } },
+    field("标题", nTitle), field("项目", nProj), field("父任务", nParent), field("优先级", nPri), field("开始", nStart), field("截止", nDue), field("描述", nDesc),
+    h("button", { class: "btn" }, "创建任务"), btn("取消", () => { st.newOpen = false; refresh(); }));
+  if (st.parentPref != null) {  // 「添加子任务」：预选父任务及其项目
+    const pp = allTasks.find(t => t.id === st.parentPref);
+    if (pp) { nParent.value = String(pp.id); nProj.value = pp.project || ""; }
+    st.parentPref = null;
+  }
+  const newCard = st.newOpen ? h("div", { class: "card" }, h("h2", {}, "新建任务（日期留空则进入「未排期」）"), createForm) : null;
+
+  const unscheduled = g.unscheduled.length
+    ? h("div", { class: "gsec" }, h("h3", {}, "未排期任务（无开始/截止日期）"),
+        table(["ID", "标题", "项目", "状态", "排期"], g.unscheduled.map(t => {
+          const s = h("input", { type: "date", required: true, value: todayStr() }), d = h("input", { type: "date", required: true, value: addDays(7) });
+          return [t.id, t.title, t.project || "", ST[t.status],
+            h("form", { class: "act", onsubmit: e => { e.preventDefault(); act(() => api("PATCH", "/tasks/" + t.id, { start: s.value, due: d.value }), "排期已更新"); } },
+              s, d, h("button", { class: "btn sm" }, "排期"))];
+        })))
+    : null;
+
+  const addChild = it => { st.newOpen = true; st.parentPref = it.id; FLAG.focus = "#ntitle"; refresh(); };
+  const select = id => { st.task = id; st.edit = false; refresh(); };
+
+  function buildChart() {
+  if (!g.items.length) return { chart: h("div", { class: "gsec empty" }, "（无可排期任务：请新建任务，或为任务设置开始/截止日期）"), panel: null, linkTable: null };
+
+  const lo = Math.min(u(g.today), ...g.items.map(i => u(i.start))) - 2 * DAY;
+  const hi = Math.max(u(g.today), ...g.items.map(i => u(i.end))) + 2 * DAY;
+  const n = Math.round((hi - lo) / DAY) + 1;
+  const idx = s => Math.round((u(s) - lo) / DAY);
+  const todayIdx = idx(g.today);
+
+  const months = [];
+  const dayCells = [];
+  for (let i = 0; i < n; i++) {
+    const d = new Date(lo + i * DAY), key = d.toISOString().slice(0, 7), wd = d.getUTCDay();
+    const last = months[months.length - 1];
+    if (last && last.key === key) last.count++; else months.push({ key, count: 1 });
+    dayCells.push(h("div", { class: "gd" + (O.weekend && (wd === 0 || wd === 6) ? " we" : "") + (O.today && i === todayIdx ? " td" : ""), style: `width:${dw}px` }, String(d.getUTCDate())));
+  }
+  const header = h("div", { class: "ghead" }, h("div", { class: "gcorner" }, "任务"),
+    h("div", {}, h("div", { class: "gmonths" }, months.map(m => h("div", { class: "gmonth", style: `width:${m.count * dw}px` }, m.key))),
+      h("div", { class: "gdays" }, dayCells)));
+
+  function attachDrag(bar, it, s0, e0) {
+    let mode = null, x0 = 0, ds = 0, de = 0;
+    bar.addEventListener("pointerdown", ev => {
+      if (st.draw || it.rollup) return;
+      ev.preventDefault();
+      mode = ev.target.classList.contains("rh") ? "resize" : "move";
+      x0 = ev.clientX; ds = 0; de = 0;
+      bar.setPointerCapture(ev.pointerId); bar.classList.add("drag");
+    });
+    bar.addEventListener("pointermove", ev => {
+      if (!mode) return;
+      const dx = Math.round((ev.clientX - x0) / dw);
+      if (mode === "move") { ds = dx; de = dx; } else { ds = 0; de = Math.max(dx, s0 - e0); }
+      bar.style.left = (s0 + ds) * dw + "px";
+      bar.style.width = (e0 + de - (s0 + ds) + 1) * dw - 2 + "px";
+    });
+    bar.addEventListener("pointerup", () => {
+      if (!mode) return;
+      mode = null; bar.classList.remove("drag");
+      if (ds || de) act(() => api("PATCH", "/tasks/" + it.id, { start: fmt(lo + (s0 + ds) * DAY), due: fmt(lo + (e0 + de) * DAY) }), "排期已更新");
+    });
+    bar.addEventListener("pointercancel", () => { mode = null; refresh(); });
+  }
+
+  // ---------- 行模型：项目分组行 + 任务行（子任务缩进、可折叠） ----------
+  const hasKids = new Set(g.items.filter(i => i.parent_id != null).map(i => i.parent_id));
+  const groups = new Map();
+  let cur = null;
+  for (const it of g.items) {
+    if (it.depth === 0) cur = it.project || "";
+    if (!groups.has(cur)) groups.set(cur, []);
+    groups.get(cur).push(it);
+  }
+  if (groups.has("")) { const x = groups.get(""); groups.delete(""); groups.set("", x); }  // 无项目的排最后
+  const useGroups = O.group && [...groups.keys()].some(k => k !== "");
+  const rows = [];
+  for (const [name, list] of groups) {
+    const pk = useGroups ? "p:" + name : null;
+    if (useGroups) rows.push({ key: pk, parent: null, kind: "project", depth: 0, label: name || "（无项目）", count: list.length,
+      s: Math.min(...list.map(i => idx(i.start))), e: Math.max(...list.map(i => idx(i.end))) });
+    for (const it of list) rows.push({ key: "t:" + it.id, parent: it.parent_id != null ? "t:" + it.parent_id : pk, kind: "task", it, group: name,
+      depth: it.depth + (useGroups ? 1 : 0), s: idx(it.start), e: idx(it.end) });
+  }
+  const byKey = new Map(rows.map(r => [r.key, r]));
+  const hidden = r => { for (let p = r.parent; p; p = byKey.get(p).parent) if (st.collapsed.has(p)) return true; return false; };
+  const vis = rows.filter(r => !hidden(r));
+  const rowIdx = new Map(vis.map((r, i) => [r.key, i]));
+  const anchor = key => { let r = byKey.get(key); while (r && !rowIdx.has(r.key)) r = byKey.get(r.parent); return r; };  // 折叠后连线挂到可见祖先上
+
+  const rowEls = vis.map(r => {
+    const collapsible = r.kind === "project" || hasKids.has(r.it.id), collapsed = st.collapsed.has(r.key);
+    const toggle = h("span", { class: "tg", onclick: () => { collapsed ? st.collapsed.delete(r.key) : st.collapsed.add(r.key); refresh(); } },
+      collapsible ? (collapsed ? "▸" : "▾") : "");
+    const pad = `padding-left:${8 + r.depth * 14}px`, tl = `width:${n * dw}px;--dw:${dw}px`;
+    if (r.kind === "project") {
+      return h("div", { class: "grow gp" }, h("div", { class: "glabel", style: pad, title: r.label }, toggle, `${r.label}（${r.count}）`),
+        h("div", { class: "gtl", style: tl }, h("div", { class: "gproj", style: `left:${r.s * dw}px;width:${(r.e - r.s + 1) * dw - 2}px` })));
+    }
+    const it = r.it;
+    const bar = h("div", { class: "gbar " + (it.status === "done" ? "done" : it.overdue ? "overdue" : it.status) + (it.rollup ? " rollup" : "") + (st.from === it.id ? " pick" : "") + (st.task === it.id ? " sel" : ""),
+      title: `#${it.id} ${it.title}\n${it.start} ~ ${it.end}${it.rollup ? "（子任务汇总）" : ""}\n${ST[it.status]} / 优先级 ${PRI[it.priority]}`,
+      style: `left:${r.s * dw}px;width:${(r.e - r.s + 1) * dw - 2}px` }, h("div", { class: "rh" }));
+    if (O.colors[it.id]) {
+      bar.style.backgroundColor = O.colors[it.id];
+      bar.style.borderColor = "rgba(0,0,0,.28)";
+    }
+    attachDrag(bar, it, r.s, r.e);
+    bar.addEventListener("click", () => {
+      if (!st.draw) { if (st.task !== it.id) select(it.id); return; }
+      if (st.from == null) { st.from = it.id; bar.classList.add("pick"); toast(`起点 #${it.id}，请再点击后做的任务`); return; }
+      if (st.from === it.id) { st.from = null; bar.classList.remove("pick"); return; }
+      const src = st.from; st.from = null;
+      act(() => api("POST", "/links", { src, dst: it.id, ...st.style }).then(x => { st.sel = x.id; }), "连线已创建");
+    });
+    const showProj = it.project && (!useGroups || it.project !== r.group);
+    return h("div", { class: "grow" },
+      h("div", { class: "glabel" + (st.task === it.id ? " gsel" : ""), style: pad, title: it.title },
+        h("span", { class: "gplus", title: "添加子任务", onclick: () => addChild(it) }, "＋"), toggle,
+        h("span", { class: "gname", onclick: () => select(it.id) },
+          `#${it.id} ${it.title}` + (it.sub_total ? ` (${it.sub_done}/${it.sub_total})` : "") + (showProj ? ` [${it.project}]` : ""))),
+      h("div", { class: "gtl", style: tl }, bar));
+  });
+  const todayLine = h("div", { class: "gtoday", style: `left:${LW + todayIdx * dw + Math.floor(dw / 2) - 1}px` });
+
+  // ---------- 先后连线（SVG 叠加层） ----------
+  const DASH = { solid: null, dashed: "8 5", dotted: "2 4", dashdot: "10 4 2 4" };
+  function linkPath(x1, y1, x2, y2, shape) {
+    if (shape === "straight") return { d: `M${x1} ${y1}L${x2} ${y2}`, lx: (x1 + x2) / 2, ly: (y1 + y2) / 2 - 4 };
+    const bend = Math.max(30, Math.abs(x2 - x1) / 2);
+    return { d: `M${x1} ${y1}C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}`, lx: (x1 + x2) / 2, ly: (y1 + y2) / 2 - 4 };
+  }
+  const svg = sv("svg", { class: "glinks", width: LW + n * dw, height: HEAD + vis.length * ROW });
+  const defs = sv("defs"); svg.append(defs);
+  const showLinks = O.links || st.draw;  // 连线模式下强制显示，避免画了看不见
+  for (const l of showLinks ? g.links : []) {
+    const a = anchor("t:" + l.src_id), b = anchor("t:" + l.dst_id);
+    if (!a || !b || a === b) continue;
+    const { d, lx, ly } = linkPath(LW + (a.e + 1) * dw - 2, HEAD + rowIdx.get(a.key) * ROW + ROW / 2,
+      LW + b.s * dw, HEAD + rowIdx.get(b.key) * ROW + ROW / 2, l.shape);
+    const ms = 7 + l.width * 1.5;
+    if (l.arrow !== "none") defs.append(sv("marker", { id: "mk" + l.id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerUnits: "userSpaceOnUse",
+      markerWidth: ms, markerHeight: ms, orient: "auto-start-reverse" }, sv("path", { d: "M0 0L10 5L0 10z", fill: l.color })));
+    if (l.id === st.sel) svg.append(sv("path", { d, fill: "none", stroke: "#388bfd", "stroke-opacity": 0.35, "stroke-width": l.width + 6, "stroke-linejoin": "round" }));
+    svg.append(sv("path", { d, fill: "none", stroke: l.color, "stroke-width": l.width, "stroke-dasharray": DASH[l.dash], "stroke-linejoin": "round",
+      "marker-end": l.arrow !== "none" ? `url(#mk${l.id})` : null, "marker-start": l.arrow === "both" ? `url(#mk${l.id})` : null }));
+    if (l.label && O.labels) svg.append(sv("text", { x: lx, y: ly, class: "glab2", "text-anchor": "middle" }, l.label));
+    const hit = sv("path", { d, fill: "none", stroke: "transparent", "stroke-width": Math.max(l.width, 10), class: "ghit" });
+    hit.addEventListener("click", () => { st.sel = l.id; refresh(); });
+    if (O.draw) svg.append(hit);
+  }
+
+  // ---------- 绘图工具栏：连线模式 + 线条样式 ----------
+  const selLink = g.links.find(l => l.id === st.sel) || null;
+  if (!selLink) st.sel = null;
+  const base = selLink || st.style;
+  const pick = (opts, val) => { const s = h("select", {}, opts.map(([v, t]) => h("option", { value: v }, t))); s.value = val; return s; };
+  const pColor = h("input", { type: "color", value: base.color });
+  const pWidth = h("input", { type: "number", min: 1, max: 8, value: base.width, style: "width:64px" });
+  const pDash = pick([["solid", "实线"], ["dashed", "虚线"], ["dotted", "点线"], ["dashdot", "点划线"]], base.dash);
+  const pShape = pick([["curve", "弧线"], ["straight", "直线"]], base.shape === "elbow" ? "curve" : base.shape);
+  const pArrow = pick([["end", "单向箭头"], ["both", "双向箭头"], ["none", "无箭头"]], base.arrow);
+  const pLabel = h("input", { placeholder: "线上标注", maxlength: 40, size: 12, value: base.label });
+  const readStyle = () => ({ color: pColor.value, width: Number(pWidth.value) || 2, dash: pDash.value, shape: pShape.value, arrow: pArrow.value, label: pLabel.value });
+  for (const c of [pColor, pWidth, pDash, pShape, pArrow, pLabel]) c.addEventListener("change", () => {
+    if (selLink) act(() => api("PATCH", "/links/" + selLink.id, readStyle()), "连线样式已更新");
+    else { Object.assign(st.style, readStyle()); toast("已更新新连线的默认样式"); }
+  });
+  const titleOf = id => { const i = g.items.find(x => x.id === id); return i ? `#${id} ${i.title}` : `#${id}`; };
+  const panel = h("div", { class: "gsec" }, h("h3", {}, "绘图：任务先后关系"),
+    h("div", { class: "hint" }, st.draw
+      ? (st.from != null ? `起点 ${titleOf(st.from)} 已选，请点击后做的任务（再点一次起点可取消）` : "连线模式：依次点击「先做」任务条和「后做」任务条，即可画出先后关系")
+      : selLink ? `正在编辑连线：${titleOf(selLink.src_id)} → ${titleOf(selLink.dst_id)}；修改下方样式即时生效`
+        : "点击图中的连线可选中并调整样式；未选中时，下方控件设置的是新连线的默认样式"),
+    h("div", { class: "row" },
+      btn(st.draw ? "退出连线模式" : "进入连线模式", () => { st.draw = !st.draw; st.from = null; refresh(); }, st.draw ? "" : "sec"),
+      field("颜色", pColor), field("线宽", pWidth), field("线型", pDash), field("走线", pShape), field("箭头", pArrow), field("标注", pLabel),
+      selLink ? [btn("删除所选", () => act(() => api("DELETE", "/links/" + selLink.id, undefined), "连线已删除"), "danger"),
+        btn("取消选择", () => { st.sel = null; refresh(); })] : null,
+      g.links.length ? btn("样式套用到全部连线", confirmDo("将当前颜色/线宽/线型/走线/箭头套用到所有连线？", () => act(async () => {
+        const { label, ...rest } = readStyle();
+        for (const l of g.links) await api("PATCH", "/links/" + l.id, rest);
+      }, "已套用到全部连线"))) : null));
+  const linkTable = g.links.length ? h("div", { class: "gsec" }, h("h3", {}, "先后关系列表"),
+    table(["先做", "后做", "样式", "标注", ""], g.links.map(l => [titleOf(l.src_id), titleOf(l.dst_id),
+      h("span", { class: "swatch", style: `border-top:${l.width}px ${l.dash === "solid" ? "solid" : l.dash === "dotted" ? "dotted" : "dashed"} ${l.color}` }), l.label,
+      actions(btn("选择", () => { st.sel = l.id; refresh(); }), btn("删除", () => act(() => api("DELETE", "/links/" + l.id, undefined), "连线已删除"), "danger"))]))) : null;
+
+  const chart = h("div", { class: "gsec" },
+      h("div", { class: "gwrap" + (st.draw ? " gdraw" : "") }, h("div", { class: "ginner", style: `--lw:${LW}px;--rh:${ROW}px` }, header, rowEls, O.today ? todayLine : null, svg)),
+      h("div", { class: "legend" },
+        [["l-todo", "待办"], ["l-doing", "进行中"], ["l-done", "已完成"], ["l-over", "逾期"]].map(([c, t]) => h("span", {}, h("i", { class: c }), t)),
+        O.today ? h("span", {}, h("i", { style: "background:var(--red);width:3px" }), "今天") : null));
+  return { chart, panel, linkTable };
+  }
+
+  const C = roadmap ? buildChart() : {};
+  const selTask = st.task != null ? allTasks.find(t => t.id === st.task) : null;
+  if (!selTask) { st.task = null; st.edit = false; }
+
+  // ---------- GitHub Issues 风格任务列表：未完成/已完成页签 + 筛选 + 排序 ----------
+  const dueCmp = (a, b) => (a.due_date || "9999").localeCompare(b.due_date || "9999");
+  const SORTS = { due: (a, b) => dueCmp(a, b) || a.priority - b.priority || a.id - b.id, new: (a, b) => b.id - a.id, old: (a, b) => a.id - b.id,
+    pri: (a, b) => a.priority - b.priority || dueCmp(a, b) || a.id - b.id };
+  const kw = st.search.toLowerCase();
+  const base = allTasks.filter(t => (!st.project || t.project === st.project) && (!st.pri || String(t.priority) === st.pri)
+    && (!kw || (t.title + " " + (t.description || "")).toLowerCase().includes(kw)));
+  const nOpen = base.filter(t => t.status !== "done").length, nDone = base.length - nOpen;
+  const closedTab = st.status === "done";
+  const shown = base.filter(t => closedTab ? t.status === "done" : t.status !== "done" && (!st.status || t.status === st.status)).sort(SORTS[st.sort] || SORTS.due);
+  const newTask = () => { st.newOpen = true; FLAG.focus = "#ntitle"; refresh(); };
+  const iSearch = h("input", { id: "isearch", placeholder: "搜索任务（按 / 聚焦，回车确认）", value: st.search });
+  const itab = (on, status, text, n, fn) => h("button", { class: "itab" + (on ? " on" : ""), type: "button", onclick: fn }, stIcon(status), `${n} ${text}`);
+  const fsel = (key, opts) => { const s = h("select", { onchange: () => { st[key] = s.value; refresh(); } }, opts.map(([v, x]) => h("option", { value: v }, x))); s.value = st[key]; return s; };
+  const listCard = h("div", { class: "ilist" },
+    h("form", { class: "isearch", onsubmit: e => { e.preventDefault(); st.search = iSearch.value; refresh(); } }, iSearch),
+    h("div", { class: "ibox" },
+      h("div", { class: "ihead" },
+        h("div", { class: "itabs" },
+          itab(!closedTab, "todo", "未完成", nOpen, () => { st.status = ""; refresh(); }),
+          itab(closedTab, "done", "已完成", nDone, () => { st.status = "done"; refresh(); })),
+        h("div", { class: "ifilters" },
+          fsel("project", [["", "项目：全部"], ...projects.map(p => [p.name, p.name])]),
+          fsel("pri", [["", "优先级：全部"], ["1", "高"], ["2", "中"], ["3", "低"]]),
+          fsel("sort", [["due", "排序：截止日期"], ["pri", "排序：优先级"], ["new", "排序：最新"], ["old", "排序：最早"]]))),
+      shown.length ? shown.map(t => issueRow(t, allTasks))
+        : h("div", { class: "iempty" }, stIcon(closedTab ? "done" : "todo", 24), h("b", {}, "没有符合条件的任务"),
+          h("div", {}, st.search || st.project || st.pri ? "尝试调整搜索关键字或筛选条件。" : closedTab ? "还没有已完成的任务。" : "没有未完成的任务。"))));
+
+  // ---------- GitHub Issue 详情：左侧正文 + 右侧属性栏 ----------
+  const detail = selTask && (() => {
+    const t = selTask, kids = allTasks.filter(x => x.parent_id === t.id), kd = kids.filter(x => x.status === "done").length;
+    const patch = (body, msg = "已更新") => act(() => api("PATCH", "/tasks/" + t.id, body), msg);
+    const sel = (opts, val, fn) => { const s = h("select", { onchange: () => fn(s.value) }, opts.map(([v, x]) => h("option", { value: v }, x))); s.value = val; return s; };
+    const dInput = (key, val) => { const i = h("input", { type: "date", value: val || "", onchange: () => patch({ [key]: i.value }) }); return i; };
+    const side = (title, ...els) => h("div", { class: "dside" }, h("h4", {}, title), ...els);
+    const eTitle = h("input", { required: true, value: t.title, style: "width:100%;margin-bottom:8px;font-size:18px" });
+    const eDesc = h("textarea", { placeholder: "描述（可选）", style: "min-height:120px" });
+    eDesc.value = t.description || "";
+    const head = st.edit
+      ? h("form", { onsubmit: e => { e.preventDefault(); st.edit = false; patch({ title: eTitle.value, description: eDesc.value }, "已保存"); } },
+          eTitle, eDesc, h("div", { class: "row", style: "margin:8px 0 16px" }, h("button", { class: "btn" }, "保存"),
+            h("button", { class: "btn sec", type: "button", onclick: () => { st.edit = false; refresh(); } }, "取消")))
+      : [h("h1", { class: "dtitle" }, t.title, " ", h("small", {}, "#" + t.id)),
+         h("div", { class: "dmeta" }, h("span", { class: "spill " + t.status }, stIcon(t.status), ST[t.status]),
+           h("span", {}, `创建于 ${rel(t.created_at)}`),
+           t.overdue ? lbl("逾期", 0) : null,
+           t.parent_id ? h("span", {}, "属于 ", h("a", { class: "gname", onclick: () => select(t.parent_id) }, `#${t.parent_id} ${t.parent_title}`)) : null),
+         h("div", { class: "cbox" }, h("div", { class: "ch" }, h("b", {}, "描述"), btn("编辑", () => { st.edit = true; refresh(); })),
+           h("div", { class: "cb" }, t.description ? h("pre", {}, t.description) : h("span", { class: "empty" }, "暂无描述")))];
+    const subs = h("div", { class: "cbox" },
+      h("div", { class: "ch" }, h("b", {}, `子任务 ${kd}/${kids.length}`), btn("＋ 添加子任务", () => addChild(t))),
+      kids.length ? [h("div", { class: "cb", style: "padding-bottom:4px" }, h("div", { class: "bar", style: "width:100%" }, h("i", { style: `width:${kd * 100 / kids.length}%` }))),
+        ...kids.map(x => h("div", { class: "srow" }, stIcon(x.status), h("a", { class: "gname", onclick: () => select(x.id) }, x.title), h("span", { class: "sub" }, "#" + x.id)))]
+        : h("div", { class: "cb empty" }, "暂无子任务"));
+    const events = [["创建", t.created_at], t.start_date ? ["开始日期", t.start_date] : null, t.due_date ? ["截止日期", t.due_date] : null,
+      t.completed_at ? ["完成", t.completed_at] : null].filter(Boolean);
+    const acts = h("div", { class: "row" },
+      t.status === "done" ? h("button", { class: "btn sec", type: "button", onclick: () => patch({ status: "todo" }, "任务已重新打开") }, "重新打开")
+        : h("button", { class: "btn sec", type: "button", onclick: () => patch({ status: "done" }, "任务已完成") }, "完成任务"),
+      h("button", { class: "btn danger", type: "button", onclick: confirmDo("确定删除该任务？", () => act(async () => { await api("DELETE", "/tasks/" + t.id, undefined); st.task = null; }, "已删除")) }, "删除"));
+    const setBarColor = color => {
+      if (color) O.colors[t.id] = color;
+      else delete O.colors[t.id];
+      setOpts({ colors: O.colors });
+    };
+    const statusColor = t.status !== "done" && t.overdue ? "over" : t.status;
+    const sidebar = h("div", {},
+      side("状态", sel([["todo", "待办"], ["doing", "进行中"], ["done", "已完成"]], t.status, v => patch({ status: v }))),
+      roadmap ? side("任务条颜色", h("div", { class: "row" },
+        h("input", { type: "color", title: "任务条颜色", style: "width:48px;padding:2px", value: O.colors[t.id] || getComputedStyle(document.documentElement).getPropertyValue("--b-" + statusColor).trim(), onchange: event => setBarColor(event.target.value) }),
+        btn("按状态着色", () => setBarColor(null)))) : null,
+      side("项目", sel([...(t.project ? [] : [["", "（无项目）"]]), ...projects.map(p => [p.name, p.name])], t.project || "", v => v && patch({ project: v }))),
+      side("优先级", sel([[1, "高"], [2, "中"], [3, "低"]], t.priority, v => patch({ priority: Number(v) }))),
+      side("开始日期", dInput("start", t.start_date)), side("截止日期", dInput("due", t.due_date)),
+      side("父任务", sel([["", "（无）"], ...allTasks.filter(x => x.id !== t.id).map(x => [x.id, `#${x.id} ${x.title}`])], t.parent_id ?? "",
+        v => patch({ parent: v ? Number(v) : null }))),
+      side("计时", timer && timer.task_id === t.id ? h("span", { class: "sub" }, "计时中（见顶部）")
+        : t.status !== "done" ? btn("开始计时", () => act(() => api("POST", "/timer/start", { id: t.id }), "开始计时")) : h("span", { class: "sub" }, "任务已完成")),
+      side("时间线", h("div", {}, events.map(([k, v]) => h("div", { class: "tli" }, `${k}：${v.slice(0, 16)}`)))));
+    return h("div", { class: "card" }, h("div", { style: "margin-bottom:16px" }, btn("← 返回任务列表", () => select(null))),
+      h("div", { class: "dgrid" }, h("div", {}, head, subs, acts), sidebar));
+  })();
+
+  // ---------- 看板：按状态分列，拖动卡片即可切换状态 ----------
+  const boardView = () => h("div", { class: "board" }, [["todo", "待办"], ["doing", "进行中"], ["done", "已完成"]].map(([k, name]) => {
+    const items = base.filter(t => t.status === k).sort(k === "done" ? (a, b) => (b.completed_at || "").localeCompare(a.completed_at || "") : SORTS.due).slice(0, 60);
+    const card = t => {
+      const c = h("div", { class: "kc", draggable: "true", onclick: () => select(t.id) },
+        h("div", { class: "ititle" }, t.title),
+        h("div", { class: "imeta" }, `#${t.id}`, t.due_date ? ` · 截止 ${t.due_date}` : "", t.parent_id ? ` · 子任务` : ""),
+        h("div", {}, t.project ? lbl(t.project) : null, t.priority === 1 ? [" ", lbl("高优先级", 0)] : null, t.overdue ? [" ", lbl("逾期", 0)] : null));
+      c.addEventListener("dragstart", e => e.dataTransfer.setData("text/plain", String(t.id)));
+      return c;
+    };
+    const col = h("div", { class: "col" }, h("div", { class: "colh" }, stIcon(k), name, h("span", { class: "cnt" }, items.length)),
+      h("div", { class: "cards" }, items.length ? items.map(card) : h("div", { class: "empty", style: "padding:4px 8px" }, "拖动任务到这里")));
+    col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("over"); });
+    col.addEventListener("dragleave", e => { if (!col.contains(e.relatedTarget)) col.classList.remove("over"); });
+    col.addEventListener("drop", e => {
+      e.preventDefault(); col.classList.remove("over");
+      const id = Number(e.dataTransfer.getData("text/plain")), t = allTasks.find(x => x.id === id);
+      if (t && t.status !== k) act(() => api("PATCH", "/tasks/" + id, { status: k }), "状态已更新");
+    });
+    return col;
+  }));
+
+  // ---------- 二级视图标签：列表 / 看板 / 甘特图 ----------
+  const subnav = h("div", { class: "vtabs" },
+    [["list", "table", "列表", base.length], ["board", "board", "看板", base.length], ["roadmap", "roadmap", "甘特图", g.items.length]].map(([k, icon, text, n]) =>
+      h("button", { class: "vtab" + (sub === k ? " on" : ""), type: "button", onclick: () => { st.sub = k; st.task = null; st.edit = false; refresh(); } }, ic(icon), text, h("span", { class: "cnt" }, n))),
+    h("span", { class: "spacer" }),
+    roadmap ? btn("导出 Excel", exportXlsx) : null,
+    h("button", { class: "btn", type: "button", onclick: newTask }, "新建任务"));
+  const pbar = st.project ? (() => { const pr = projects.find(p => p.name === st.project);
+    return h("div", { class: "pbar" }, ic("project"), h("b", {}, st.project), pr ? [h("div", { class: "bar" }, h("i", { style: `width:${pr.total ? pr.done * 100 / pr.total : 0}%` })), h("span", { class: "sub" }, `${pr.done}/${pr.total}`)] : null,
+      btn("清除项目筛选", () => { st.project = ""; refresh(); })); })() : null;
+
+  const roadCard = h("div", { class: "card" }, h("h2", {}, "甘特图"), toolbar, O.draw ? C.panel : null, C.chart || null,
+    O.linkList ? C.linkTable : null, O.unsched ? unscheduled : null);
+  const body = roadmap ? [roadCard, detail] : detail ? [detail] : [sub === "board" ? boardView() : listCard];
+  root.append(...[subnav, pbar, newCard, ...body].filter(Boolean));
+};
+
+// ---------- 刷新 / 启动 / 快捷键 ----------
+async function refresh() {
+  try { D = await api("GET", "/dashboard"); timer = D.timer; } catch (e) { D = null; timer = null; }
+  const gw = $(".gwrap"), pos = gw ? [gw.scrollLeft, gw.scrollTop] : null;
+  const root = h("div");
+  try { await views[current](root); } catch (e) { root.replaceChildren(h("div", { class: "card overdue" }, "加载失败: " + e.message)); }
+  $("#view").replaceChildren(root);
+  paintShell();
+  const gw2 = $(".gwrap");
+  if (pos && gw2) { gw2.scrollLeft = pos[0]; gw2.scrollTop = pos[1]; }
+  if (FLAG.focus) { const el = $(FLAG.focus); FLAG.focus = null; if (el) { el.scrollIntoView({ block: "center" }); el.focus(); } }
+}
+addEventListener("hashchange", () => { const k = normKey(location.hash.slice(1)); if (k in views && k !== current) { current = k; refresh(); } });
+
+// GitHub 风格快捷键：/ 搜索，c 新建任务，g + 字母跳转，? 帮助，Esc 关闭 / 返回
+let gPending = false;
+document.addEventListener("keydown", e => {
+  const typing = e.target.closest && e.target.closest("input,textarea,select");
+  if (e.key === "Escape") {
+    const m = $(".modal"); if (m) return m.remove();
+    if (popEl) return closePop();
+    const st = views.tasks.state;
+    if (!typing && current === "tasks" && st && st.task != null) { st.task = null; st.edit = false; refresh(); }
+    return;
+  }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (gPending) { gPending = false; if (GO[e.key]) { e.preventDefault(); navigate(GO[e.key]); } return; }
+  if (e.key === "/") { e.preventDefault(); gs.focus(); }
+  else if (e.key === "c") { e.preventDefault(); NEW.task(); }
+  else if (e.key === "g") { gPending = true; setTimeout(() => { gPending = false; }, 1200); }
+  else if (e.key === "?") showHelp();
+});
+
+{
+  const raw = location.hash.slice(1);
+  if (raw === "gantt") FLAG.tasks = { sub: "roadmap" };
+  const k = normKey(raw);
+  current = k in views ? k : "overview";
+}
+refresh();
+</script>
+</body>
+</html>

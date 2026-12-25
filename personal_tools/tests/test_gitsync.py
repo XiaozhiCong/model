@@ -1,0 +1,143 @@
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from erp import gitsync
+from erp.db import ERPError
+
+
+@unittest.skipUnless(shutil.which("git"), "未安装 git")
+class GitSyncTests(unittest.TestCase):
+    """全部在临时目录中进行：本地裸仓库充当远端。"""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        env = mock.patch.dict(os.environ, {
+            "HOME": tmp.name, "XDG_CONFIG_HOME": tmp.name, "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.remote, self.a, self.b = root / "r.git", root / "a", root / "b"
+        self.git(root, "init", "-q", "--bare", "-b", "main", str(self.remote))
+        self.git(root, "clone", "-q", str(self.remote), str(self.a))
+        self.git(self.a, "symbolic-ref", "HEAD", "refs/heads/main")
+        self.write(self.a, "f.txt", "base\n")
+        self.assertEqual(gitsync.sync(self.a), {"committed": 1, "pulled": 0, "pushed": 1})
+        self.git(root, "clone", "-q", str(self.remote), str(self.b))
+
+    def git(self, path, *args):
+        return subprocess.run(["git", "-C", str(path), *args], check=True,
+                              capture_output=True, text=True).stdout
+
+    def write(self, repo, name, text):
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(text)
+
+    def test_status_sync_branch(self):
+        self.git(self.a, "branch", "-m", "local-work")
+        self.git(self.a, "remote", "rename", "origin", "team")
+        status = gitsync.status(self.a)
+        self.assertEqual(status["branch"], "local-work")
+        self.assertEqual(status["sync_branch"], "team/main")
+        self.git(self.a, "checkout", "--detach")
+        self.assertIsNone(gitsync.status(self.a)["sync_branch"])
+        self.git(self.b, "remote", "remove", "origin")
+        self.assertIsNone(gitsync.status(self.b)["sync_branch"])
+
+    def test_two_clones_exchange_changes(self):
+        self.write(self.a, "a.txt", "a")
+        gitsync.sync(self.a)
+        self.write(self.b, "中文.txt", "b")
+        self.assertEqual(gitsync.sync(self.b), {"committed": 1, "pulled": 1, "pushed": 1})
+        self.assertEqual(gitsync.sync(self.a, "pull"), {"committed": 0, "pulled": 1, "pushed": 0})
+        self.assertEqual((self.a / "中文.txt").read_text(), "b")
+        self.assertEqual(gitsync.sync(self.a), {"committed": 0, "pulled": 0, "pushed": 0})
+
+    def test_only_given_directory_is_committed(self):
+        self.write(self.a, "sub/in.txt", "1")
+        self.write(self.a, "out.txt", "1")
+        self.write(self.a, "f.txt", "changed, staged\n")
+        self.git(self.a, "add", "f.txt")
+        self.assertEqual(gitsync.sync(self.a / "sub")["committed"], 1)
+        self.assertEqual(self.git(self.remote, "ls-tree", "-r", "--name-only", "main").split(), ["f.txt", "sub/in.txt"])
+        self.assertEqual(self.git(self.remote, "show", "main:f.txt"), "base\n")
+        self.assertEqual(sorted(gitsync.status(self.a)["changes"]), ["?? out.txt", "M  f.txt"])
+
+    def test_conflict_aborts_and_keeps_local_commit(self):
+        self.write(self.a, "f.txt", "from a\n")
+        gitsync.sync(self.a)
+        self.write(self.b, "f.txt", "from b\n")
+        with self.assertRaisesRegex(ERPError, "冲突"):
+            gitsync.sync(self.b)
+        self.assertEqual((self.b / "f.txt").read_text(), "from b\n")
+        self.assertEqual(gitsync.status(self.b)["ahead"], 1)
+        self.assertFalse((self.b / ".git" / "rebase-merge").exists())
+        self.assertEqual(self.git(self.remote, "show", "main:f.txt"), "from a\n")
+
+    def test_uncommitted_conflict_is_reported(self):
+        self.write(self.a, "f.txt", "from a\n")
+        gitsync.sync(self.a)
+        self.write(self.b, "f.txt", "dirty b\n")
+        with self.assertRaisesRegex(ERPError, "stash"):
+            gitsync.sync(self.b, "pull")
+        self.assertIn("dirty b", self.git(self.b, "stash", "show", "-p"))
+        with self.assertRaisesRegex(ERPError, "冲突"):  # 冲突未解决前拒绝继续
+            gitsync.sync(self.b)
+
+    def test_untracked_file_is_not_overwritten(self):
+        self.write(self.a, "new.txt", "from a\n")
+        gitsync.sync(self.a)
+        self.write(self.b, "new.txt", "local\n")
+        self.write(self.b, "f.txt", "dirty\n")
+        with self.assertRaisesRegex(ERPError, "未跟踪"):
+            gitsync.sync(self.b, "pull")
+        self.assertEqual((self.b / "new.txt").read_text(), "local\n")
+        self.assertEqual((self.b / "f.txt").read_text(), "dirty\n")
+
+    def test_rejected_push(self):
+        self.write(self.a, "a.txt", "a")
+        gitsync.sync(self.a)
+        self.write(self.b, "b.txt", "b")
+        with self.assertRaisesRegex(ERPError, "同步"):
+            gitsync.sync(self.b, "push")
+
+    def test_sensitive_and_ignored_files(self):
+        for name in (".env", "erp.db", "key.pem"):
+            self.write(self.a, name, "secret")
+            with self.assertRaisesRegex(ERPError, "gitignore"):
+                gitsync.sync(self.a)
+            (self.a / name).unlink()
+        self.write(self.a, ".gitignore", "data/\n")
+        self.write(self.a, "data/erp.db", "private")
+        self.assertEqual(gitsync.sync(self.a)["committed"], 1)
+
+    def test_bad_input(self):
+        with self.assertRaisesRegex(ERPError, "无效操作"):
+            gitsync.sync(self.a, "force")
+        with self.assertRaisesRegex(ERPError, "仓库"):
+            gitsync.status(self.a.parent)
+        self.git(self.a, "checkout", "-q", "--detach")
+        with self.assertRaisesRegex(ERPError, "分离"):
+            gitsync.sync(self.a)
+
+    def test_credentials_are_masked(self):
+        self.git(self.a, "remote", "set-url", "origin", "https://user:token@example.com/x.git")
+        self.assertEqual(gitsync.status(self.a)["remote"], "https://***@example.com/x.git")
+
+
+class GitMissingTests(unittest.TestCase):
+    def test_message_when_git_not_installed(self):
+        with mock.patch("shutil.which", return_value=None):
+            with self.assertRaisesRegex(ERPError, "未安装 git"):
+                gitsync.sync()
+
+
+if __name__ == "__main__":
+    unittest.main()
