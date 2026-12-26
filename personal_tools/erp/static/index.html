@@ -195,6 +195,27 @@ details summary { cursor:pointer; }
 .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; margin-right:4px; }
 .legend i.l-todo { background:var(--b-todo); } .legend i.l-doing { background:var(--b-doing); } .legend i.l-done { background:var(--b-done); } .legend i.l-over { background:var(--b-over); }
 pre { white-space:pre-wrap; margin:6px 0 0; font:inherit; color:var(--mut); }
+.git-tabs { display:flex; align-items:center; border-bottom:1px solid var(--line); margin-bottom:16px; }
+.git-tabs button:not(.btn), .git-link { background:none; border:0; font:inherit; color:inherit; cursor:pointer; padding:0; }
+.git-tabs button:not(.btn) { padding:10px 14px; border-bottom:2px solid transparent; }
+.git-tabs button[aria-pressed=true]:not(.btn) { font-weight:600; border-color:var(--tabul); }
+.git-tabs .btn { margin-left:auto; }
+.git-code .row { align-items:center; overflow-wrap:anywhere; }
+.git-code select { max-width:100%; width:auto; background:var(--btnbg); font-weight:600; }
+.git-tree { border:1px solid var(--line); border-radius:6px; overflow:hidden; margin-bottom:16px; }
+.git-entry { display:grid; grid-template-columns:minmax(0,36%) minmax(0,1fr) auto; gap:12px; align-items:center; padding:8px 14px; color:var(--mut); border-top:1px solid var(--line2); }
+.git-entry:hover,.git-head { background:var(--sub); }
+.git-head { display:flex; gap:10px; align-items:center; padding:12px 14px; }
+.git-head b,.git-entry .git-link { color:var(--txt); }
+.git-head .subject { flex:1; }
+.git-head > *, .git-entry > *, .git-link span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.git-link { display:inline-flex; align-items:center; gap:8px; text-align:left; }
+.git-link svg { flex:none; color:var(--mut); }
+.git-link .folder { color:#54aeff; }
+.git-code .row .git-link,.git-link:hover { color:var(--pri); text-decoration:underline; }
+.git-code pre { margin:0; padding:16px; overflow:auto; max-height:65vh; font:13px/1.65 monospace; tab-size:4; }
+.git-entry time,.git-head time { font-size:12px; color:var(--mut); }
+@media(max-width:760px) { .git-entry { grid-template-columns:minmax(0,1fr) auto; } .git-entry .subject,.git-head code { display:none; } .git-head time { flex:none; } }
 .git-preview { padding:12px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
 .git-preview summary { cursor:pointer; padding:5px 0; }
 .git-preview pre { max-height:240px; overflow:auto; font:13px/1.7 monospace; color:inherit; }
@@ -477,6 +498,7 @@ const showHelp = () => showModal("键盘快捷键", ...SHORTCUTS.map(([k, t]) =>
 const TABS = [["overview", "概览", () => ic("home")], ["projects", "项目", () => ic("project")], ["tasks", "任务", () => stIcon("todo")],
   ["notes", "笔记", () => ic("note")], ["contacts", "联系人", () => ic("people")], ["finance", "收支", () => ic("finance")], ["habits", "习惯", () => ic("check")], ["stars", "星标", () => ic("star")],
   ["git", "Git 同步", () => ic("sync")]];
+const MAIN_TABS = TABS.filter(([key]) => ["overview", "tasks", "git"].includes(key));
 const tabCount = k => D ? { projects: D.counts.projects, tasks: D.counts.open_tasks, notes: D.counts.notes, contacts: D.counts.contacts, habits: D.counts.habits, stars: getStars().length }[k] : undefined;
 const normKey = k => ({ dashboard: "overview", gantt: "tasks" })[k] || k;
 let current = "overview";
@@ -527,6 +549,77 @@ function scheduleGit() {
   clearInterval(gitTimer);
   if (getGitEvery()) gitTimer = setInterval(() => runGit("sync", true), getGitEvery() * 60000);
 }
+function gitBrowser(panel) {
+  const project = h("select", { "aria-label": "项目", onchange: () => openPath("", "") });
+  const branch = h("select", { "aria-label": "浏览分支", onchange: () => openPath("", branch.value) });
+  const count = h("span", { class: "sub" }), body = h("div");
+  panel.append(h("div", { class: "row" }, project, branch, count), body);
+  let request = 0, location = "", offset = 0;
+  const link = (name, path, icon) => h("button", { class: "git-link", title: name, onclick: () => openPath(path) }, icon, h("span", {}, name));
+  function stamp(commit) {
+    if (!commit.time) return null;
+    const date = new Date(commit.time * 1000);
+    return h("time", { title: date.toLocaleString(), datetime: date.toISOString() }, date.toLocaleDateString("zh-CN"));
+  }
+  function preview(data) {
+    return h("pre", {}, data.text ?? "二进制文件或文件超过 256 KiB，无法预览");
+  }
+  async function openPath(path, ref = branch.value, start = 0) {
+    const token = ++request;
+    location = path;
+    offset = start;
+    const get = (path, offset) => api("GET", "/git/code" + qs({ project: project.value, branch: ref, path, offset }));
+    body.replaceChildren(h("div", { class: "sub" }, "读取中…"));
+    if (!ref) { branch.replaceChildren(); count.textContent = ""; }
+    try {
+      const data = await get(path, start);
+      if (token !== request) return;
+      branch.replaceChildren(...data.branches.map(name => h("option", { value: name }, name)));
+      if (!data.current) branch.prepend(h("option", { value: "" }, "分离 HEAD"));
+      branch.value = data.branch;
+      count.textContent = `${data.branches.length} 个分支 · ${data.kind === "tree" ? data.total + " 项" : data.size + " 字节"}`;
+      const parts = path ? path.split("/") : [];
+      const crumbs = h("div", { class: "row" }, link(project.selectedOptions[0].textContent, ""));
+      parts.forEach((part, index) => crumbs.append("/", index === parts.length - 1 ? h("b", {}, part) : link(part, parts.slice(0, index + 1).join("/"))));
+      const commit = data.commit;
+      const tree = h("div", { class: "git-tree" }, h("div", { class: "git-head" }, h("b", {}, commit.author),
+        h("span", { class: "subject", title: commit.subject }, commit.subject), h("code", {}, commit.hash), stamp(commit)));
+      body.replaceChildren(crumbs, tree);
+      if (data.kind === "blob") { tree.append(preview(data)); return; }
+      if (path) tree.append(h("div", { class: "git-entry" }, link("..", parts.slice(0, -1).join("/"))));
+      const child = name => [...parts, name].join("/");
+      for (const entry of data.entries) {
+        const folder = entry.kind === "tree";
+        const icon = sv("svg", { width: 16, height: 16, viewBox: "0 0 16 16", class: folder ? "folder" : "", "aria-hidden": true },
+          sv("path", folder ? { fill: "currentColor", d: "M1 2h5l2 2h7v10H1z" } : { stroke: "currentColor", fill: "none", d: "M3 1h6l4 4v10H3z M9 1v4h4" }));
+        const item = entry.kind === "commit" ? h("span", {}, entry.name, "（子模块）") : link(entry.name, child(entry.name), icon);
+        tree.append(h("div", { class: "git-entry" }, item, h("span", { class: "subject", title: entry.commit.subject }, entry.commit.subject), stamp(entry.commit)));
+      }
+      if (data.total > 40 || start) {
+        const pages = h("div", { class: "row" });
+        if (start) pages.append(btn("上一页", () => openPath(path, ref, start - 40)));
+        if (start + 40 < data.total) pages.append(btn("下一页", () => openPath(path, ref, start + 40)));
+        body.append(pages);
+      }
+      const readme = data.entries.find(entry => entry.kind === "blob" && /^readme(?:\.md|\.txt)?$/i.test(entry.name));
+      if (readme) {
+        const box = h("div", { class: "git-tree" }, h("div", { class: "git-head" }, link(readme.name, child(readme.name))));
+        body.append(box);
+        try { box.append(preview(await get(child(readme.name)))); }
+        catch (error) { box.append(h("pre", {}, error.message)); }
+      }
+    } catch (error) {
+      if (token === request) body.replaceChildren(h("p", {}, error.message), btn("返回项目根目录", () => openPath("", "")));
+    }
+  }
+  return rows => {
+    const selected = project.value;
+    project.replaceChildren(...rows.map(row => h("option", { value: row.project.id || "", title: row.project.path }, row.title.textContent)));
+    project.value = selected;
+    openPath(location, branch.value, offset);
+  };
+}
+
 function showGit(root) {
   const list = (title, lines, open) => h("details", { open }, h("summary", {}, title), h("pre", {}, lines.join("\n")));
   const direction = (label, from, to, preview, count, snapshot) => {
@@ -556,6 +649,17 @@ function showGit(root) {
   } });
   const batch = btn("拉取所选", () => execute(rows.filter(row => row.check.checked), "pull"), "");
   const reload = btn("刷新状态", load);
+  const code = h("section", { class: "git-code" }), sync = h("section", { hidden: true });
+  const refreshCode = gitBrowser(code);
+  const codeTab = h("button", { onclick: () => switchTab(true) }, "代码");
+  const syncTab = h("button", { onclick: () => switchTab(false) }, "同步管理");
+  function switchTab(showCode) {
+    code.hidden = !showCode;
+    sync.hidden = showCode;
+    codeTab.setAttribute("aria-pressed", String(showCode));
+    syncTab.setAttribute("aria-pressed", String(!showCode));
+    if (showCode && rows.length) refreshCode(rows);
+  }
   let busy = false;
   function updateControls() {
     const available = rows.filter(row => row.ready).length;
@@ -588,7 +692,10 @@ function showGit(root) {
     const { project, state, details } = row;
     try {
       const s = await api("GET", project.id ? `/git/projects/${project.id}` : "/git");
-      if (!project.id) row.title.textContent = `${s.repo.split("/").pop()}（默认项目）`;
+      if (!project.id) {
+        project.path = s.path;
+        row.title.textContent = `${s.path.split("/").pop()}（默认项目）`;
+      }
       row.ready = !!s.sync_branch;
       const counts = s.behind == null || s.ahead == null ? "无法比较" : `领先 ${s.ahead} / 落后 ${s.behind}`;
       state.textContent = `${s.sync_branch || "不可拉取"} → ${s.branch || "分离 HEAD"} · ${counts} · 未提交 ${s.changes.length}`;
@@ -620,6 +727,7 @@ function showGit(root) {
     } catch (error) { notice.textContent = `项目列表读取失败：${error.message}`; }
     updateControls();
     for (const row of rows) await readStatus(row);
+    if (!code.hidden) refreshCode(rows);
     busy = false;
     updateControls();
   }
@@ -646,8 +754,9 @@ function showGit(root) {
     scheduleGit();
   } }, GIT_EVERY.map(m => h("option", { value: m }, m ? `每 ${m} 分钟` : "关闭")));
   every.value = getGitEvery();
-  root.append(h("div", { class: "sect" }, "Git 同步", reload),
-    h("div", { class: "row" }, h("label", {}, selectAll, " 全选"), batch, notice),
+  root.append(h("div", { class: "git-tabs" }, codeTab, syncTab, reload), code, sync);
+  switchTab(true);
+  sync.append(h("div", { class: "row" }, h("label", {}, selectAll, " 全选"), batch, notice),
     h("p", { class: "sub" }, "远端状态以上次获取为准，文件路径相对仓库根目录。"), projects,
     field("默认项目自动同步（页面打开时生效）", every));
   load();
@@ -737,7 +846,7 @@ function paintShell() {
   const nb = D ? D.overdue.length + D.today.length + D.birthdays.length : 0;
   $("#bBell").replaceChildren(ic("bell"), ...(nb ? [h("span", { class: "badge" }, nb > 99 ? "99+" : nb)] : []));
   paintAvatar($("#bAv"), p);
-  $("#tabs").replaceChildren(...TABS.map(([k, t, icon]) => { const n = tabCount(k);
+  $("#tabs").replaceChildren(...MAIN_TABS.map(([k, t, icon]) => { const n = tabCount(k);
     return h("button", { class: "tab" + (k === current ? " on" : ""), onclick: () => navigate(k) }, h("span", {}, icon(), t, n != null ? h("span", { class: "cnt" }, n) : null)); }));
   const onTab = $("#tabs .tab.on");  // 窄屏时让当前标签保持可见
   if (onTab) $("#tabs").scrollLeft = onTab.offsetLeft - 24;

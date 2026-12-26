@@ -94,6 +94,50 @@ def _names(path, *args):
     return [n for n in _run(path, *args).stdout.split("\0") if n]
 
 
+def browse(path, branch="", location="", offset=0):
+    if location and any(part in ("", ".", "..") or "\0" in part for part in location.split("/")):
+        raise ERPError("无效的项目路径")
+    refs = _run(path, "for-each-ref", "--format=%(refname:strip=2) %(objectname)", "refs/heads/")
+    branches = dict(line.split(" ", 1) for line in refs.stdout.splitlines())
+    current = _out(path, "symbolic-ref", "--short", "HEAD")
+    branch = branch or current
+    revision = branches.get(branch) if branch else _out(path, "rev-parse", "--verify", "HEAD")
+    if not revision:
+        raise ERPError("分支不存在或尚无提交")
+    prefix = _run(path, "rev-parse", "--show-prefix").stdout.removesuffix("\n")
+    target = f"{revision}:{prefix}{location}"
+    kind = _out(path, "cat-file", "-t", target)
+    result = {"branch": branch, "branches": list(branches), "current": current, "kind": kind}
+
+    def latest(relative):
+        args = ["log", "-1", "--format=%h%x00%an%x00%ct%x00%s", revision, "--",
+                ":(top,literal)" + prefix + relative]
+        fields = _out(path, *args).split("\0")
+        return dict(zip(("hash", "author", "time", "subject"), fields))
+
+    if kind == "tree":
+        entries = []
+        for record in _names(path, "ls-tree", "--full-tree", "-z", target):
+            meta, name = record.split("\t", 1)
+            mode, entry_kind, _ = meta.split()
+            entries.append({"name": name, "kind": "link" if mode == "120000" else entry_kind})
+        entries.sort(key=lambda entry: (entry["kind"] != "tree", entry["name"].casefold()))
+        result.update(total=len(entries), entries=entries[offset:offset + 40])
+        for entry in result["entries"]:
+            entry["commit"] = latest((location + "/" if location else "") + entry["name"])
+    elif kind == "blob":
+        size = int(_run(path, "cat-file", "-s", target).stdout)
+        result.update(size=size, text=None)
+        if size <= 256 * 1024:
+            text = _run(path, "cat-file", "blob", target).stdout
+            if "\0" not in text:
+                result["text"] = text
+    else:
+        raise ERPError("该分支中没有此目录或文件")
+    result["commit"] = latest(location)
+    return result
+
+
 def _upstream(path, branch):
     remote = _out(path, "config", f"branch.{branch}.remote") or "origin"
     merge = _out(path, "config", f"branch.{branch}.merge") or f"refs/heads/{branch}"

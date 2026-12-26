@@ -354,6 +354,15 @@ def git_sync(conn, m, q, b):
     return gitsync.sync(action=_str(b, "action", "sync"))
 
 
+def git_code(conn, m, q, b):
+    key = _q(q, "project")
+    path = gitsync.pull_project_path(key) if key else gitsync.default_path()
+    offset = _q(q, "offset", "0")
+    if not re.fullmatch(r"[0-9]{1,9}", offset):
+        raise ERPError("无效的目录偏移量")
+    return gitsync.browse(path, _q(q, "branch", ""), _q(q, "path", ""), int(offset))
+
+
 def git_projects(conn, m, q, b):
     return [{"id": key, "name": path.name, "path": str(path)}
             for key, path in gitsync.pull_projects().items()]
@@ -368,6 +377,7 @@ def git_project_pull(conn, m, q, b):
 
 
 ROUTES = [(method, re.compile(f"^/api{path}$"), fn) for method, path, fn in [
+    ("GET", "/git/code", git_code),
     ("GET", "/git/projects", git_projects),
     ("GET", r"/git/projects/([a-f0-9]{64})", git_project_status),
     ("POST", r"/git/projects/([a-f0-9]{64})/pull", git_project_pull),

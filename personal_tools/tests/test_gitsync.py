@@ -40,6 +40,32 @@ class GitSyncTests(unittest.TestCase):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         (repo / name).write_text(text)
 
+    def test_browse(self):
+        self.git(self.a, "branch", "old")
+        self.write(self.a, "src/中文/a [1].txt", "saved\n")
+        self.git(self.a, "add", "src")
+        self.git(self.a, "commit", "-m", "add source")
+        self.write(self.a, "src/中文/a [1].txt", "draft")
+        root = gitsync.browse(self.a)
+        self.assertEqual([item["name"] for item in root["entries"]], ["src", "f.txt"])
+        self.assertEqual(root["entries"][0]["commit"]["subject"], "add source")
+        self.assertEqual(root["commit"]["subject"], "add source")
+        self.assertEqual(gitsync.browse(self.a, "old")["total"], 1)
+        os.environ.update(ERP_GIT_PATH=str(self.a), ERP_GIT_PROJECTS=str(self.b))
+        handler = next(fn for method, route, fn in web.ROUTES
+                       if method == "GET" and route.match("/api/git/code"))
+        self.assertEqual(handler(None, None, {"offset": ["1"]}, {})["entries"][0]["name"], "f.txt")
+        project = next(iter(gitsync.pull_projects()))
+        self.assertEqual(handler(None, None, {"project": [project]}, {})["total"], 1)
+        with self.assertRaises(ERPError):
+            handler(None, None, {"offset": ["-1"]}, {})
+        self.assertEqual(gitsync.browse(self.a / "src")["entries"][0]["name"], "中文")
+        self.assertEqual(gitsync.browse(self.a / "src", "", "中文/a [1].txt")["text"], "saved\n")
+        self.assertEqual(self.git(self.a, "branch", "--show-current").strip(), "main")
+        for branch, location in [("main", "../f.txt"), ("HEAD~1", ""), ("main", "/f.txt")]:
+            with self.assertRaises(ERPError):
+                gitsync.browse(self.a / "src", branch, location)
+
     def test_pull_projects(self):
         os.environ["ERP_GIT_PATH"] = str(self.a / "sub")
         self.write(self.a, "sub/new.txt", "update")
